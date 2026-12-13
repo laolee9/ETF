@@ -1,0 +1,4043 @@
+, a byte-compiled file). The file does not need to exist to
+   set this attribute; the path can simply point to where the compiled
+   file *would* exist (see **PEP 3147**).
+
+   Note that "__cached__" may be set even if "__file__" is not set.
+   However, that scenario is quite atypical.  Ultimately, the *loader*
+   is what makes use of the module spec provided by the *finder* (from
+   which "__file__" and "__cached__" are derived).  So if a loader can
+   load from a cached module but otherwise does not load from a file,
+   that atypical scenario may be appropriate.
+
+   It is **strongly** recommended that you use
+   "module.__spec__.cached" instead of "module.__cached__".
+
+
+Other writable attributes on module objects
+-------------------------------------------
+
+As well as the import-related attributes listed above, module objects
+also have the following writable attributes:
+
+module.__doc__
+
+   The module’s documentation string, or "None" if unavailable. See
+   also: "__doc__ attributes".
+
+module.__annotations__
+
+   A dictionary containing *variable annotations* collected during
+   module body execution.  For best practices on working with
+   "__annotations__", please see Annotations Best Practices.
+
+
+Module dictionaries
+-------------------
+
+Module objects also have the following special read-only attribute:
+
+module.__dict__
+
+   The module’s namespace as a dictionary object. Uniquely among the
+   attributes listed here, "__dict__" cannot be accessed as a global
+   variable from within a module; it can only be accessed as an
+   attribute on module objects.
+
+   **CPython implementation detail:** Because of the way CPython
+   clears module dictionaries, the module dictionary will be cleared
+   when the module falls out of scope even if the dictionary still has
+   live references.  To avoid this, copy the dictionary or keep the
+   module around while using its dictionary directly.
+
+
+Custom classes
+==============
+
+Custom class types are typically created by class definitions (see
+section Class definitions).  A class has a namespace implemented by a
+dictionary object. Class attribute references are translated to
+lookups in this dictionary, e.g., "C.x" is translated to
+"C.__dict__["x"]" (although there are a number of hooks which allow
+for other means of locating attributes). When the attribute name is
+not found there, the attribute search continues in the base classes.
+This search of the base classes uses the C3 method resolution order
+which behaves correctly even in the presence of ‘diamond’ inheritance
+structures where there are multiple inheritance paths leading back to
+a common ancestor. Additional details on the C3 MRO used by Python can
+be found at The Python 2.3 Method Resolution Order.
+
+When a class attribute reference (for class "C", say) would yield a
+class method object, it is transformed into an instance method object
+whose "__self__" attribute is "C". When it would yield a
+"staticmethod" object, it is transformed into the object wrapped by
+the static method object. See section Implementing Descriptors for
+another way in which attributes retrieved from a class may differ from
+those actually contained in its "__dict__".
+
+Class attribute assignments update the class’s dictionary, never the
+dictionary of a base class.
+
+A class object can be called (see above) to yield a class instance
+(see below).
+
+
+Special attributes
+------------------
+
++----------------------------------------------------+----------------------------------------------------+
+| Attribute                                          | Meaning                                            |
+|====================================================|====================================================|
+| type.__name__                                      | The class’s name. See also: "__name__ attributes". |
++----------------------------------------------------+----------------------------------------------------+
+| type.__qualname__                                  | The class’s *qualified name*. See also:            |
+|                                                    | "__qualname__ attributes".                         |
++----------------------------------------------------+----------------------------------------------------+
+| type.__module__                                    | The name of the module in which the class was      |
+|                                                    | defined.                                           |
++----------------------------------------------------+----------------------------------------------------+
+| type.__dict__                                      | A "mapping proxy" providing a read-only view of    |
+|                                                    | the class’s namespace. See also: "__dict__         |
+|                                                    | attributes".                                       |
++----------------------------------------------------+----------------------------------------------------+
+| type.__bases__                                     | A "tuple" containing the class’s bases. In most    |
+|                                                    | cases, for a class defined as "class X(A, B, C)",  |
+|                                                    | "X.__bases__" will be exactly equal to "(A, B,     |
+|                                                    | C)".                                               |
++----------------------------------------------------+----------------------------------------------------+
+| type.__doc__                                       | The class’s documentation string, or "None" if     |
+|                                                    | undefined. Not inherited by subclasses.            |
++----------------------------------------------------+----------------------------------------------------+
+| type.__annotations__                               | A dictionary containing *variable annotations*     |
+|                                                    | collected during class body execution. For best    |
+|                                                    | practices on working with "__annotations__",       |
+|                                                    | please see Annotations Best Practices.  Caution:   |
+|                                                    | Accessing the "__annotations__" attribute of a     |
+|                                                    | class object directly may yield incorrect results  |
+|                                                    | in the presence of metaclasses. In addition, the   |
+|                                                    | attribute may not exist for some classes. Use      |
+|                                                    | "inspect.get_annotations()" to retrieve class      |
+|                                                    | annotations safely.                                |
++----------------------------------------------------+----------------------------------------------------+
+| type.__type_params__                               | A "tuple" containing the type parameters of a      |
+|                                                    | generic class.  Added in version 3.12.             |
++----------------------------------------------------+----------------------------------------------------+
+| type.__mro__                                       | The "tuple" of classes that are considered when    |
+|                                                    | looking for base classes during method resolution. |
++----------------------------------------------------+----------------------------------------------------+
+
+
+Special methods
+---------------
+
+In addition to the special attributes described above, all Python
+classes also have the following two methods available:
+
+type.mro()
+
+   This method can be overridden by a metaclass to customize the
+   method resolution order for its instances.  It is called at class
+   instantiation, and its result is stored in "__mro__".
+
+type.__subclasses__()
+
+   Each class keeps a list of weak references to its immediate
+   subclasses. This method returns a list of all those references
+   still alive. The list is in definition order. Example:
+
+      >>> class A: pass
+      >>> class B(A): pass
+      >>> A.__subclasses__()
+      [<class 'B'>]
+
+
+Class instances
+===============
+
+A class instance is created by calling a class object (see above).  A
+class instance has a namespace implemented as a dictionary which is
+the first place in which attribute references are searched.  When an
+attribute is not found there, and the instance’s class has an
+attribute by that name, the search continues with the class
+attributes.  If a class attribute is found that is a user-defined
+function object, it is transformed into an instance method object
+whose "__self__" attribute is the instance.  Static method and class
+method objects are also transformed; see above under “Classes”.  See
+section Implementing Descriptors for another way in which attributes
+of a class retrieved via its instances may differ from the objects
+actually stored in the class’s "__dict__".  If no class attribute is
+found, and the object’s class has a "__getattr__()" method, that is
+called to satisfy the lookup.
+
+Attribute assignments and deletions update the instance’s dictionary,
+never a class’s dictionary.  If the class has a "__setattr__()" or
+"__delattr__()" method, this is called instead of updating the
+instance dictionary directly.
+
+Class instances can pretend to be numbers, sequences, or mappings if
+they have methods with certain special names.  See section Special
+method names.
+
+
+Special attributes
+------------------
+
+object.__class__
+
+   The class to which a class instance belongs.
+
+object.__dict__
+
+   A dictionary or other mapping object used to store an object’s
+   (writable) attributes. Not all instances have a "__dict__"
+   attribute; see the section on __slots__ for more details.
+
+
+I/O objects (also known as file objects)
+========================================
+
+A *file object* represents an open file.  Various shortcuts are
+available to create file objects: the "open()" built-in function, and
+also "os.popen()", "os.fdopen()", and the "makefile()" method of
+socket objects (and perhaps by other functions or methods provided by
+extension modules).
+
+The objects "sys.stdin", "sys.stdout" and "sys.stderr" are initialized
+to file objects corresponding to the interpreter’s standard input,
+output and error streams; they are all open in text mode and therefore
+follow the interface defined by the "io.TextIOBase" abstract class.
+
+
+Internal types
+==============
+
+A few types used internally by the interpreter are exposed to the
+user. Their definitions may change with future versions of the
+interpreter, but they are mentioned here for completeness.
+
+
+Code objects
+------------
+
+Code objects represent *byte-compiled* executable Python code, or
+*bytecode*. The difference between a code object and a function object
+is that the function object contains an explicit reference to the
+function’s globals (the module in which it was defined), while a code
+object contains no context; also the default argument values are
+stored in the function object, not in the code object (because they
+represent values calculated at run-time).  Unlike function objects,
+code objects are immutable and contain no references (directly or
+indirectly) to mutable objects.
+
+
+Special read-only attributes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_name                                 | The function name                                  |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_qualname                             | The fully qualified function name  Added in        |
+|                                                    | version 3.11.                                      |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_argcount                             | The total number of positional *parameters*        |
+|                                                    | (including positional-only parameters and          |
+|                                                    | parameters with default values) that the function  |
+|                                                    | has                                                |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_posonlyargcount                      | The number of positional-only *parameters*         |
+|                                                    | (including arguments with default values) that the |
+|                                                    | function has                                       |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_kwonlyargcount                       | The number of keyword-only *parameters* (including |
+|                                                    | arguments with default values) that the function   |
+|                                                    | has                                                |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_nlocals                              | The number of local variables used by the function |
+|                                                    | (including parameters)                             |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_varnames                             | A "tuple" containing the names of the local        |
+|                                                    | variables in the function (starting with the       |
+|                                                    | parameter names)                                   |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_cellvars                             | A "tuple" containing the names of local variables  |
+|                                                    | that are referenced by nested functions inside the |
+|                                                    | function                                           |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_freevars                             | A "tuple" containing the names of free variables   |
+|                                                    | in the function                                    |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_code                                 | A string representing the sequence of *bytecode*   |
+|                                                    | instructions in the function                       |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_consts                               | A "tuple" containing the literals used by the      |
+|                                                    | *bytecode* in the function                         |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_names                                | A "tuple" containing the names used by the         |
+|                                                    | *bytecode* in the function                         |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_filename                             | The name of the file from which the code was       |
+|                                                    | compiled                                           |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_firstlineno                          | The line number of the first line of the function  |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_lnotab                               | A string encoding the mapping from *bytecode*      |
+|                                                    | offsets to line numbers. For details, see the      |
+|                                                    | source code of the interpreter.  Deprecated since  |
+|                                                    | version 3.12: This attribute of code objects is    |
+|                                                    | deprecated, and may be removed in Python 3.15.     |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_stacksize                            | The required stack size of the code object         |
++----------------------------------------------------+----------------------------------------------------+
+| codeobject.co_flags                                | An "integer" encoding a number of flags for the    |
+|                                                    | interpreter.                                       |
++----------------------------------------------------+----------------------------------------------------+
+
+The following flag bits are defined for "co_flags": bit "0x04" is set
+if the function uses the "*arguments" syntax to accept an arbitrary
+number of positional arguments; bit "0x08" is set if the function uses
+the "**keywords" syntax to accept arbitrary keyword arguments; bit
+"0x20" is set if the function is a generator. See Code Objects Bit
+Flags for details on the semantics of each flags that might be
+present.
+
+Future feature declarations ("from __future__ import division") also
+use bits in "co_flags" to indicate whether a code object was compiled
+with a particular feature enabled: bit "0x2000" is set if the function
+was compiled with future division enabled; bits "0x10" and "0x1000"
+were used in earlier versions of Python.
+
+Other bits in "co_flags" are reserved for internal use.
+
+If a code object represents a function, the first item in "co_consts"
+is the documentation string of the function, or "None" if undefined.
+
+
+Methods on code objects
+~~~~~~~~~~~~~~~~~~~~~~~
+
+codeobject.co_positions()
+
+   Returns an iterable over the source code positions of each
+   *bytecode* instruction in the code object.
+
+   The iterator returns "tuple"s containing the "(start_line,
+   end_line, start_column, end_column)". The *i-th* tuple corresponds
+   to the position of the source code that compiled to the *i-th* code
+   unit. Column information is 0-indexed utf-8 byte offsets on the
+   given source line.
+
+   This positional information can be missing. A non-exhaustive lists
+   of cases where this may happen:
+
+   * Running the interpreter with "-X" "no_debug_ranges".
+
+   * Loading a pyc file compiled while using "-X" "no_debug_ranges".
+
+   * Position tuples corresponding to artificial instructions.
+
+   * Line and column numbers that can’t be represented due to
+     implementation specific limitations.
+
+   When this occurs, some or all of the tuple elements can be "None".
+
+   Added in version 3.11.
+
+   Note:
+
+     This feature requires storing column positions in code objects
+     which may result in a small increase of disk usage of compiled
+     Python files or interpreter memory usage. To avoid storing the
+     extra information and/or deactivate printing the extra traceback
+     information, the "-X" "no_debug_ranges" command line flag or the
+     "PYTHONNODEBUGRANGES" environment variable can be used.
+
+codeobject.co_lines()
+
+   Returns an iterator that yields information about successive ranges
+   of *bytecode*s. Each item yielded is a "(start, end, lineno)"
+   "tuple":
+
+   * "start" (an "int") represents the offset (inclusive) of the start
+     of the *bytecode* range
+
+   * "end" (an "int") represents the offset (exclusive) of the end of
+     the *bytecode* range
+
+   * "lineno" is an "int" representing the line number of the
+     *bytecode* range, or "None" if the bytecodes in the given range
+     have no line number
+
+   The items yielded will have the following properties:
+
+   * The first range yielded will have a "start" of 0.
+
+   * The "(start, end)" ranges will be non-decreasing and consecutive.
+     That is, for any pair of "tuple"s, the "start" of the second will
+     be equal to the "end" of the first.
+
+   * No range will be backwards: "end >= start" for all triples.
+
+   * The last "tuple" yielded will have "end" equal to the size of the
+     *bytecode*.
+
+   Zero-width ranges, where "start == end", are allowed. Zero-width
+   ranges are used for lines that are present in the source code, but
+   have been eliminated by the *bytecode* compiler.
+
+   Added in version 3.10.
+
+   See also:
+
+     **PEP 626** - Precise line numbers for debugging and other tools.
+        The PEP that introduced the "co_lines()" method.
+
+codeobject.replace(**kwargs)
+
+   Return a copy of the code object with new values for the specified
+   fields.
+
+   Added in version 3.8.
+
+
+Frame objects
+-------------
+
+Frame objects represent execution frames.  They may occur in traceback
+objects, and are also passed to registered trace functions.
+
+
+Special read-only attributes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_back                                       | Points to the previous stack frame (towards the    |
+|                                                    | caller), or "None" if this is the bottom stack     |
+|                                                    | frame                                              |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_code                                       | The code object being executed in this frame.      |
+|                                                    | Accessing this attribute raises an auditing event  |
+|                                                    | "object.__getattr__" with arguments "obj" and      |
+|                                                    | ""f_code"".                                        |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_locals                                     | The dictionary used by the frame to look up local  |
+|                                                    | variables                                          |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_globals                                    | The dictionary used by the frame to look up global |
+|                                                    | variables                                          |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_builtins                                   | The dictionary used by the frame to look up built- |
+|                                                    | in (intrinsic) names                               |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_lasti                                      | The “precise instruction” of the frame object      |
+|                                                    | (this is an index into the *bytecode* string of    |
+|                                                    | the code object)                                   |
++----------------------------------------------------+----------------------------------------------------+
+
+
+Special writable attributes
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_trace                                      | If not "None", this is a function called for       |
+|                                                    | various events during code execution (this is used |
+|                                                    | by debuggers). Normally an event is triggered for  |
+|                                                    | each new source line (see "f_trace_lines").        |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_trace_lines                                | Set this attribute to "False" to disable           |
+|                                                    | triggering a tracing event for each source line.   |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_trace_opcodes                              | Set this attribute to "True" to allow per-opcode   |
+|                                                    | events to be requested. Note that this may lead to |
+|                                                    | undefined interpreter behaviour if exceptions      |
+|                                                    | raised by the trace function escape to the         |
+|                                                    | function being traced.                             |
++----------------------------------------------------+----------------------------------------------------+
+| frame.f_lineno                                     | The current line number of the frame – writing to  |
+|                                                    | this from within a trace function jumps to the     |
+|                                                    | given line (only for the bottom-most frame).  A    |
+|                                                    | debugger can implement a Jump command (aka Set     |
+|                                                    | Next Statement) by writing to this attribute.      |
++----------------------------------------------------+----------------------------------------------------+
+
+
+Frame object methods
+~~~~~~~~~~~~~~~~~~~~
+
+Frame objects support one method:
+
+frame.clear()
+
+   This method clears all references to local variables held by the
+   frame.  Also, if the frame belonged to a *generator*, the generator
+   is finalized.  This helps break reference cycles involving frame
+   objects (for example when catching an exception and storing its
+   traceback for later use).
+
+   "RuntimeError" is raised if the frame is currently executing.
+
+   Added in version 3.4.
+
+
+Traceback objects
+-----------------
+
+Traceback objects represent the stack trace of an exception. A
+traceback object is implicitly created when an exception occurs, and
+may also be explicitly created by calling "types.TracebackType".
+
+Changed in version 3.7: Traceback objects can now be explicitly
+instantiated from Python code.
+
+For implicitly created tracebacks, when the search for an exception
+handler unwinds the execution stack, at each unwound level a traceback
+object is inserted in front of the current traceback.  When an
+exception handler is entered, the stack trace is made available to the
+program. (See section The try statement.) It is accessible as the
+third item of the tuple returned by "sys.exc_info()", and as the
+"__traceback__" attribute of the caught exception.
+
+When the program contains no suitable handler, the stack trace is
+written (nicely formatted) to the standard error stream; if the
+interpreter is interactive, it is also made available to the user as
+"sys.last_traceback".
+
+For explicitly created tracebacks, it is up to the creator of the
+traceback to determine how the "tb_next" attributes should be linked
+to form a full stack trace.
+
+Special read-only attributes:
+
++----------------------------------------------------+----------------------------------------------------+
+| traceback.tb_frame                                 | Points to the execution frame of the current       |
+|                                                    | level.  Accessing this attribute raises an         |
+|                                                    | auditing event "object.__getattr__" with arguments |
+|                                                    | "obj" and ""tb_frame"".                            |
++----------------------------------------------------+----------------------------------------------------+
+| traceback.tb_lineno                                | Gives the line number where the exception occurred |
++----------------------------------------------------+----------------------------------------------------+
+| traceback.tb_lasti                                 | Indicates the “precise instruction”.               |
++----------------------------------------------------+----------------------------------------------------+
+
+The line number and last instruction in the traceback may differ from
+the line number of its frame object if the exception occurred in a
+"try" statement with no matching except clause or with a "finally"
+clause.
+
+traceback.tb_next
+
+   The special writable attribute "tb_next" is the next level in the
+   stack trace (towards the frame where the exception occurred), or
+   "None" if there is no next level.
+
+   Changed in version 3.7: This attribute is now writable
+
+
+Slice objects
+-------------
+
+Slice objects are used to represent slices for "__getitem__()"
+methods.  They are also created by the built-in "slice()" function.
+
+Special read-only attributes: "start" is the lower bound; "stop" is
+the upper bound; "step" is the step value; each is "None" if omitted.
+These attributes can have any type.
+
+Slice objects support one method:
+
+slice.indices(self, length)
+
+   This method takes a single integer argument *length* and computes
+   information about the slice that the slice object would describe if
+   applied to a sequence of *length* items.  It returns a tuple of
+   three integers; respectively these are the *start* and *stop*
+   indices and the *step* or stride length of the slice. Missing or
+   out-of-bounds indices are handled in a manner consistent with
+   regular slices.
+
+
+Static method objects
+---------------------
+
+Static method objects provide a way of defeating the transformation of
+function objects to method objects described above. A static method
+object is a wrapper around any other object, usually a user-defined
+method object. When a static method object is retrieved from a class
+or a class instance, the object actually returned is the wrapped
+object, which is not subject to any further transformation. Static
+method objects are also callable. Static method objects are created by
+the built-in "staticmethod()" constructor.
+
+
+Class method objects
+--------------------
+
+A class method object, like a static method object, is a wrapper
+around another object that alters the way in which that object is
+retrieved from classes and class instances. The behaviour of class
+method objects upon such retrieval is described above, under “instance
+methods”. Class method objects are created by the built-in
+"classmethod()" constructor.
+''',
+    'typesfunctions': r'''Functions
+*********
+
+Function objects are created by function definitions.  The only
+operation on a function object is to call it: "func(argument-list)".
+
+There are really two flavors of function objects: built-in functions
+and user-defined functions.  Both support the same operation (to call
+the function), but the implementation is different, hence the
+different object types.
+
+See Function definitions for more information.
+''',
+    'typesmapping': r'''Mapping Types — "dict"
+**********************
+
+A *mapping* object maps *hashable* values to arbitrary objects.
+Mappings are mutable objects.  There is currently only one standard
+mapping type, the *dictionary*.  (For other containers see the built-
+in "list", "set", and "tuple" classes, and the "collections" module.)
+
+A dictionary’s keys are *almost* arbitrary values.  Values that are
+not *hashable*, that is, values containing lists, dictionaries or
+other mutable types (that are compared by value rather than by object
+identity) may not be used as keys. Values that compare equal (such as
+"1", "1.0", and "True") can be used interchangeably to index the same
+dictionary entry.
+
+class dict(**kwargs)
+class dict(mapping, **kwargs)
+class dict(iterable, **kwargs)
+
+   Return a new dictionary initialized from an optional positional
+   argument and a possibly empty set of keyword arguments.
+
+   Dictionaries can be created by several means:
+
+   * Use a comma-separated list of "key: value" pairs within braces:
+     "{'jack': 4098, 'sjoerd': 4127}" or "{4098: 'jack', 4127:
+     'sjoerd'}"
+
+   * Use a dict comprehension: "{}", "{x: x ** 2 for x in range(10)}"
+
+   * Use the type constructor: "dict()", "dict([('foo', 100), ('bar',
+     200)])", "dict(foo=100, bar=200)"
+
+   If no positional argument is given, an empty dictionary is created.
+   If a positional argument is given and it defines a "keys()" method,
+   a dictionary is created by calling "__getitem__()" on the argument
+   with each returned key from the method.  Otherwise, the positional
+   argument must be an *iterable* object.  Each item in the iterable
+   must itself be an iterable with exactly two elements.  The first
+   element of each item becomes a key in the new dictionary, and the
+   second element the corresponding value.  If a key occurs more than
+   once, the last value for that key becomes the corresponding value
+   in the new dictionary.
+
+   If keyword arguments are given, the keyword arguments and their
+   values are added to the dictionary created from the positional
+   argument.  If a key being added is already present, the value from
+   the keyword argument replaces the value from the positional
+   argument.
+
+   To illustrate, the following examples all return a dictionary equal
+   to "{"one": 1, "two": 2, "three": 3}":
+
+      >>> a = dict(one=1, two=2, three=3)
+      >>> b = {'one': 1, 'two': 2, 'three': 3}
+      >>> c = dict(zip(['one', 'two', 'three'], [1, 2, 3]))
+      >>> d = dict([('two', 2), ('one', 1), ('three', 3)])
+      >>> e = dict({'three': 3, 'one': 1, 'two': 2})
+      >>> f = dict({'one': 1, 'three': 3}, two=2)
+      >>> a == b == c == d == e == f
+      True
+
+   Providing keyword arguments as in the first example only works for
+   keys that are valid Python identifiers.  Otherwise, any valid keys
+   can be used.
+
+   These are the operations that dictionaries support (and therefore,
+   custom mapping types should support too):
+
+   list(d)
+
+      Return a list of all the keys used in the dictionary *d*.
+
+   len(d)
+
+      Return the number of items in the dictionary *d*.
+
+   d[key]
+
+      Return the item of *d* with key *key*.  Raises a "KeyError" if
+      *key* is not in the map.
+
+      If a subclass of dict defines a method "__missing__()" and *key*
+      is not present, the "d[key]" operation calls that method with
+      the key *key* as argument.  The "d[key]" operation then returns
+      or raises whatever is returned or raised by the
+      "__missing__(key)" call. No other operations or methods invoke
+      "__missing__()". If "__missing__()" is not defined, "KeyError"
+      is raised. "__missing__()" must be a method; it cannot be an
+      instance variable:
+
+         >>> class Counter(dict):
+         ...     def __missing__(self, key):
+         ...         return 0
+         ...
+         >>> c = Counter()
+         >>> c['red']
+         0
+         >>> c['red'] += 1
+         >>> c['red']
+         1
+
+      The example above shows part of the implementation of
+      "collections.Counter".  A different "__missing__" method is used
+      by "collections.defaultdict".
+
+   d[key] = value
+
+      Set "d[key]" to *value*.
+
+   del d[key]
+
+      Remove "d[key]" from *d*.  Raises a "KeyError" if *key* is not
+      in the map.
+
+   key in d
+
+      Return "True" if *d* has a key *key*, else "False".
+
+   key not in d
+
+      Equivalent to "not key in d".
+
+   iter(d)
+
+      Return an iterator over the keys of the dictionary.  This is a
+      shortcut for "iter(d.keys())".
+
+   clear()
+
+      Remove all items from the dictionary.
+
+   copy()
+
+      Return a shallow copy of the dictionary.
+
+   classmethod fromkeys(iterable, value=None, /)
+
+      Create a new dictionary with keys from *iterable* and values set
+      to *value*.
+
+      "fromkeys()" is a class method that returns a new dictionary.
+      *value* defaults to "None".  All of the values refer to just a
+      single instance, so it generally doesn’t make sense for *value*
+      to be a mutable object such as an empty list.  To get distinct
+      values, use a dict comprehension instead.
+
+   get(key, default=None, /)
+
+      Return the value for *key* if *key* is in the dictionary, else
+      *default*. If *default* is not given, it defaults to "None", so
+      that this method never raises a "KeyError".
+
+   items()
+
+      Return a new view of the dictionary’s items ("(key, value)"
+      pairs). See the documentation of view objects.
+
+   keys()
+
+      Return a new view of the dictionary’s keys.  See the
+      documentation of view objects.
+
+   pop(key[, default])
+
+      If *key* is in the dictionary, remove it and return its value,
+      else return *default*.  If *default* is not given and *key* is
+      not in the dictionary, a "KeyError" is raised.
+
+   popitem()
+
+      Remove and return a "(key, value)" pair from the dictionary.
+      Pairs are returned in LIFO (last-in, first-out) order.
+
+      "popitem()" is useful to destructively iterate over a
+      dictionary, as often used in set algorithms.  If the dictionary
+      is empty, calling "popitem()" raises a "KeyError".
+
+      Changed in version 3.7: LIFO order is now guaranteed. In prior
+      versions, "popitem()" would return an arbitrary key/value pair.
+
+   reversed(d)
+
+      Return a reverse iterator over the keys of the dictionary. This
+      is a shortcut for "reversed(d.keys())".
+
+      Added in version 3.8.
+
+   setdefault(key, default=None, /)
+
+      If *key* is in the dictionary, return its value.  If not, insert
+      *key* with a value of *default* and return *default*.  *default*
+      defaults to "None".
+
+   update([other])
+
+      Update the dictionary with the key/value pairs from *other*,
+      overwriting existing keys.  Return "None".
+
+      "update()" accepts either another object with a "keys()" method
+      (in which case "__getitem__()" is called with every key returned
+      from the method) or an iterable of key/value pairs (as tuples or
+      other iterables of length two). If keyword arguments are
+      specified, the dictionary is then updated with those key/value
+      pairs: "d.update(red=1, blue=2)".
+
+   values()
+
+      Return a new view of the dictionary’s values.  See the
+      documentation of view objects.
+
+      An equality comparison between one "dict.values()" view and
+      another will always return "False". This also applies when
+      comparing "dict.values()" to itself:
+
+         >>> d = {'a': 1}
+         >>> d.values() == d.values()
+         False
+
+   d | other
+
+      Create a new dictionary with the merged keys and values of *d*
+      and *other*, which must both be dictionaries. The values of
+      *other* take priority when *d* and *other* share keys.
+
+      Added in version 3.9.
+
+   d |= other
+
+      Update the dictionary *d* with keys and values from *other*,
+      which may be either a *mapping* or an *iterable* of key/value
+      pairs. The values of *other* take priority when *d* and *other*
+      share keys.
+
+      Added in version 3.9.
+
+   Dictionaries compare equal if and only if they have the same "(key,
+   value)" pairs (regardless of ordering). Order comparisons (‘<’,
+   ‘<=’, ‘>=’, ‘>’) raise "TypeError".
+
+   Dictionaries preserve insertion order.  Note that updating a key
+   does not affect the order.  Keys added after deletion are inserted
+   at the end.
+
+      >>> d = {"one": 1, "two": 2, "three": 3, "four": 4}
+      >>> d
+      {'one': 1, 'two': 2, 'three': 3, 'four': 4}
+      >>> list(d)
+      ['one', 'two', 'three', 'four']
+      >>> list(d.values())
+      [1, 2, 3, 4]
+      >>> d["one"] = 42
+      >>> d
+      {'one': 42, 'two': 2, 'three': 3, 'four': 4}
+      >>> del d["two"]
+      >>> d["two"] = None
+      >>> d
+      {'one': 42, 'three': 3, 'four': 4, 'two': None}
+
+   Changed in version 3.7: Dictionary order is guaranteed to be
+   insertion order.  This behavior was an implementation detail of
+   CPython from 3.6.
+
+   Dictionaries and dictionary views are reversible.
+
+      >>> d = {"one": 1, "two": 2, "three": 3, "four": 4}
+      >>> d
+      {'one': 1, 'two': 2, 'three': 3, 'four': 4}
+      >>> list(reversed(d))
+      ['four', 'three', 'two', 'one']
+      >>> list(reversed(d.values()))
+      [4, 3, 2, 1]
+      >>> list(reversed(d.items()))
+      [('four', 4), ('three', 3), ('two', 2), ('one', 1)]
+
+   Changed in version 3.8: Dictionaries are now reversible.
+
+See also:
+
+  "types.MappingProxyType" can be used to create a read-only view of a
+  "dict".
+
+
+Dictionary view objects
+=======================
+
+The objects returned by "dict.keys()", "dict.values()" and
+"dict.items()" are *view objects*.  They provide a dynamic view on the
+dictionary’s entries, which means that when the dictionary changes,
+the view reflects these changes.
+
+Dictionary views can be iterated over to yield their respective data,
+and support membership tests:
+
+len(dictview)
+
+   Return the number of entries in the dictionary.
+
+iter(dictview)
+
+   Return an iterator over the keys, values or items (represented as
+   tuples of "(key, value)") in the dictionary.
+
+   Keys and values are iterated over in insertion order. This allows
+   the creation of "(value, key)" pairs using "zip()": "pairs =
+   zip(d.values(), d.keys())".  Another way to create the same list is
+   "pairs = [(v, k) for (k, v) in d.items()]".
+
+   Iterating views while adding or deleting entries in the dictionary
+   may raise a "RuntimeError" or fail to iterate over all entries.
+
+   Changed in version 3.7: Dictionary order is guaranteed to be
+   insertion order.
+
+x in dictview
+
+   Return "True" if *x* is in the underlying dictionary’s keys, values
+   or items (in the latter case, *x* should be a "(key, value)"
+   tuple).
+
+reversed(dictview)
+
+   Return a reverse iterator over the keys, values or items of the
+   dictionary. The view will be iterated in reverse order of the
+   insertion.
+
+   Changed in version 3.8: Dictionary views are now reversible.
+
+dictview.mapping
+
+   Return a "types.MappingProxyType" that wraps the original
+   dictionary to which the view refers.
+
+   Added in version 3.10.
+
+Keys views are set-like since their entries are unique and *hashable*.
+Items views also have set-like operations since the (key, value) pairs
+are unique and the keys are hashable. If all values in an items view
+are hashable as well, then the items view can interoperate with other
+sets. (Values views are not treated as set-like since the entries are
+generally not unique.)  For set-like views, all of the operations
+defined for the abstract base class "collections.abc.Set" are
+available (for example, "==", "<", or "^").  While using set
+operators, set-like views accept any iterable as the other operand,
+unlike sets which only accept sets as the input.
+
+An example of dictionary view usage:
+
+   >>> dishes = {'eggs': 2, 'sausage': 1, 'bacon': 1, 'spam': 500}
+   >>> keys = dishes.keys()
+   >>> values = dishes.values()
+
+   >>> # iteration
+   >>> n = 0
+   >>> for val in values:
+   ...     n += val
+   ...
+   >>> print(n)
+   504
+
+   >>> # keys and values are iterated over in the same order (insertion order)
+   >>> list(keys)
+   ['eggs', 'sausage', 'bacon', 'spam']
+   >>> list(values)
+   [2, 1, 1, 500]
+
+   >>> # view objects are dynamic and reflect dict changes
+   >>> del dishes['eggs']
+   >>> del dishes['sausage']
+   >>> list(keys)
+   ['bacon', 'spam']
+
+   >>> # set operations
+   >>> keys & {'eggs', 'bacon', 'salad'}
+   {'bacon'}
+   >>> keys ^ {'sausage', 'juice'} == {'juice', 'sausage', 'bacon', 'spam'}
+   True
+   >>> keys | ['juice', 'juice', 'juice'] == {'bacon', 'spam', 'juice'}
+   True
+
+   >>> # get back a read-only proxy for the original dictionary
+   >>> values.mapping
+   mappingproxy({'bacon': 1, 'spam': 500})
+   >>> values.mapping['spam']
+   500
+''',
+    'typesmethods': r'''Methods
+*******
+
+Methods are functions that are called using the attribute notation.
+There are two flavors: built-in methods (such as "append()" on lists)
+and class instance method. Built-in methods are described with the
+types that support them.
+
+If you access a method (a function defined in a class namespace)
+through an instance, you get a special object: a *bound method* (also
+called instance method) object. When called, it will add the "self"
+argument to the argument list.  Bound methods have two special read-
+only attributes: "m.__self__" is the object on which the method
+operates, and "m.__func__" is the function implementing the method.
+Calling "m(arg-1, arg-2, ..., arg-n)" is completely equivalent to
+calling "m.__func__(m.__self__, arg-1, arg-2, ..., arg-n)".
+
+Like function objects, bound method objects support getting arbitrary
+attributes.  However, since method attributes are actually stored on
+the underlying function object ("method.__func__"), setting method
+attributes on bound methods is disallowed.  Attempting to set an
+attribute on a method results in an "AttributeError" being raised.  In
+order to set a method attribute, you need to explicitly set it on the
+underlying function object:
+
+   >>> class C:
+   ...     def method(self):
+   ...         pass
+   ...
+   >>> c = C()
+   >>> c.method.whoami = 'my name is method'  # can't set on the method
+   Traceback (most recent call last):
+     File "<stdin>", line 1, in <module>
+   AttributeError: 'method' object has no attribute 'whoami'
+   >>> c.method.__func__.whoami = 'my name is method'
+   >>> c.method.whoami
+   'my name is method'
+
+See Instance methods for more information.
+''',
+    'typesmodules': r'''Modules
+*******
+
+The only special operation on a module is attribute access: "m.name",
+where *m* is a module and *name* accesses a name defined in *m*’s
+symbol table. Module attributes can be assigned to.  (Note that the
+"import" statement is not, strictly speaking, an operation on a module
+object; "import foo" does not require a module object named *foo* to
+exist, rather it requires an (external) *definition* for a module
+named *foo* somewhere.)
+
+A special attribute of every module is "__dict__". This is the
+dictionary containing the module’s symbol table. Modifying this
+dictionary will actually change the module’s symbol table, but direct
+assignment to the "__dict__" attribute is not possible (you can write
+"m.__dict__['a'] = 1", which defines "m.a" to be "1", but you can’t
+write "m.__dict__ = {}").  Modifying "__dict__" directly is not
+recommended.
+
+Modules built into the interpreter are written like this: "<module
+'sys' (built-in)>".  If loaded from a file, they are written as
+"<module 'os' from '/usr/local/lib/pythonX.Y/os.pyc'>".
+''',
+    'typesseq': r'''Sequence Types — "list", "tuple", "range"
+*****************************************
+
+There are three basic sequence types: lists, tuples, and range
+objects. Additional sequence types tailored for processing of binary
+data and text strings are described in dedicated sections.
+
+
+Common Sequence Operations
+==========================
+
+The operations in the following table are supported by most sequence
+types, both mutable and immutable. The "collections.abc.Sequence" ABC
+is provided to make it easier to correctly implement these operations
+on custom sequence types.
+
+This table lists the sequence operations sorted in ascending priority.
+In the table, *s* and *t* are sequences of the same type, *n*, *i*,
+*j* and *k* are integers and *x* is an arbitrary object that meets any
+type and value restrictions imposed by *s*.
+
+The "in" and "not in" operations have the same priorities as the
+comparison operations. The "+" (concatenation) and "*" (repetition)
+operations have the same priority as the corresponding numeric
+operations. [3]
+
++----------------------------+----------------------------------+------------+
+| Operation                  | Result                           | Notes      |
+|============================|==================================|============|
+| "x in s"                   | "True" if an item of *s* is      | (1)        |
+|                            | equal to *x*, else "False"       |            |
++----------------------------+----------------------------------+------------+
+| "x not in s"               | "False" if an item of *s* is     | (1)        |
+|                            | equal to *x*, else "True"        |            |
++----------------------------+----------------------------------+------------+
+| "s + t"                    | the concatenation of *s* and *t* | (6)(7)     |
++----------------------------+----------------------------------+------------+
+| "s * n" or "n * s"         | equivalent to adding *s* to      | (2)(7)     |
+|                            | itself *n* times                 |            |
++----------------------------+----------------------------------+------------+
+| "s[i]"                     | *i*th item of *s*, origin 0      | (3)        |
++----------------------------+----------------------------------+------------+
+| "s[i:j]"                   | slice of *s* from *i* to *j*     | (3)(4)     |
++----------------------------+----------------------------------+------------+
+| "s[i:j:k]"                 | slice of *s* from *i* to *j*     | (3)(5)     |
+|                            | with step *k*                    |            |
++----------------------------+----------------------------------+------------+
+| "len(s)"                   | length of *s*                    |            |
++----------------------------+----------------------------------+------------+
+| "min(s)"                   | smallest item of *s*             |            |
++----------------------------+----------------------------------+------------+
+| "max(s)"                   | largest item of *s*              |            |
++----------------------------+----------------------------------+------------+
+| "s.index(x[, i[, j]])"     | index of the first occurrence of | (8)        |
+|                            | *x* in *s* (at or after index    |            |
+|                            | *i* and before index *j*)        |            |
++----------------------------+----------------------------------+------------+
+| "s.count(x)"               | total number of occurrences of   |            |
+|                            | *x* in *s*                       |            |
++----------------------------+----------------------------------+------------+
+
+Sequences of the same type also support comparisons.  In particular,
+tuples and lists are compared lexicographically by comparing
+corresponding elements. This means that to compare equal, every
+element must compare equal and the two sequences must be of the same
+type and have the same length.  (For full details see Comparisons in
+the language reference.)
+
+Forward and reversed iterators over mutable sequences access values
+using an index.  That index will continue to march forward (or
+backward) even if the underlying sequence is mutated.  The iterator
+terminates only when an "IndexError" or a "StopIteration" is
+encountered (or when the index drops below zero).
+
+Notes:
+
+1. While the "in" and "not in" operations are used only for simple
+   containment testing in the general case, some specialised sequences
+   (such as "str", "bytes" and "bytearray") also use them for
+   subsequence testing:
+
+      >>> "gg" in "eggs"
+      True
+
+2. Values of *n* less than "0" are treated as "0" (which yields an
+   empty sequence of the same type as *s*).  Note that items in the
+   sequence *s* are not copied; they are referenced multiple times.
+   This often haunts new Python programmers; consider:
+
+      >>> lists = [[]] * 3
+      >>> lists
+      [[], [], []]
+      >>> lists[0].append(3)
+      >>> lists
+      [[3], [3], [3]]
+
+   What has happened is that "[[]]" is a one-element list containing
+   an empty list, so all three elements of "[[]] * 3" are references
+   to this single empty list.  Modifying any of the elements of
+   "lists" modifies this single list. You can create a list of
+   different lists this way:
+
+      >>> lists = [[] for i in range(3)]
+      >>> lists[0].append(3)
+      >>> lists[1].append(5)
+      >>> lists[2].append(7)
+      >>> lists
+      [[3], [5], [7]]
+
+   Further explanation is available in the FAQ entry How do I create a
+   multidimensional list?.
+
+3. If *i* or *j* is negative, the index is relative to the end of
+   sequence *s*: "len(s) + i" or "len(s) + j" is substituted.  But
+   note that "-0" is still "0".
+
+4. The slice of *s* from *i* to *j* is defined as the sequence of
+   items with index *k* such that "i <= k < j".  If *i* or *j* is
+   greater than "len(s)", use "len(s)".  If *i* is omitted or "None",
+   use "0".  If *j* is omitted or "None", use "len(s)".  If *i* is
+   greater than or equal to *j*, the slice is empty.
+
+5. The slice of *s* from *i* to *j* with step *k* is defined as the
+   sequence of items with index  "x = i + n*k" such that "0 <= n <
+   (j-i)/k".  In other words, the indices are "i", "i+k", "i+2*k",
+   "i+3*k" and so on, stopping when *j* is reached (but never
+   including *j*).  When *k* is positive, *i* and *j* are reduced to
+   "len(s)" if they are greater. When *k* is negative, *i* and *j* are
+   reduced to "len(s) - 1" if they are greater.  If *i* or *j* are
+   omitted or "None", they become “end” values (which end depends on
+   the sign of *k*).  Note, *k* cannot be zero. If *k* is "None", it
+   is treated like "1".
+
+6. Concatenating immutable sequences always results in a new object.
+   This means that building up a sequence by repeated concatenation
+   will have a quadratic runtime cost in the total sequence length.
+   To get a linear runtime cost, you must switch to one of the
+   alternatives below:
+
+   * if concatenating "str" objects, you can build a list and use
+     "str.join()" at the end or else write to an "io.StringIO"
+     instance and retrieve its value when complete
+
+   * if concatenating "bytes" objects, you can similarly use
+     "bytes.join()" or "io.BytesIO", or you can do in-place
+     concatenation with a "bytearray" object.  "bytearray" objects are
+     mutable and have an efficient overallocation mechanism
+
+   * if concatenating "tuple" objects, extend a "list" instead
+
+   * for other types, investigate the relevant class documentation
+
+7. Some sequence types (such as "range") only support item sequences
+   that follow specific patterns, and hence don’t support sequence
+   concatenation or repetition.
+
+8. "index" raises "ValueError" when *x* is not found in *s*. Not all
+   implementations support passing the additional arguments *i* and
+   *j*. These arguments allow efficient searching of subsections of
+   the sequence. Passing the extra arguments is roughly equivalent to
+   using "s[i:j].index(x)", only without copying any data and with the
+   returned index being relative to the start of the sequence rather
+   than the start of the slice.
+
+
+Immutable Sequence Types
+========================
+
+The only operation that immutable sequence types generally implement
+that is not also implemented by mutable sequence types is support for
+the "hash()" built-in.
+
+This support allows immutable sequences, such as "tuple" instances, to
+be used as "dict" keys and stored in "set" and "frozenset" instances.
+
+Attempting to hash an immutable sequence that contains unhashable
+values will result in "TypeError".
+
+
+Mutable Sequence Types
+======================
+
+The operations in the following table are defined on mutable sequence
+types. The "collections.abc.MutableSequence" ABC is provided to make
+it easier to correctly implement these operations on custom sequence
+types.
+
+In the table *s* is an instance of a mutable sequence type, *t* is any
+iterable object and *x* is an arbitrary object that meets any type and
+value restrictions imposed by *s* (for example, "bytearray" only
+accepts integers that meet the value restriction "0 <= x <= 255").
+
++--------------------------------+----------------------------------+-----------------------+
+| Operation                      | Result                           | Notes                 |
+|================================|==================================|=======================|
+| "s[i] = x"                     | item *i* of *s* is replaced by   |                       |
+|                                | *x*                              |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s[i:j] = t"                   | slice of *s* from *i* to *j* is  |                       |
+|                                | replaced by the contents of the  |                       |
+|                                | iterable *t*                     |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "del s[i:j]"                   | same as "s[i:j] = []"            |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s[i:j:k] = t"                 | the elements of "s[i:j:k]" are   | (1)                   |
+|                                | replaced by those of *t*         |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "del s[i:j:k]"                 | removes the elements of          |                       |
+|                                | "s[i:j:k]" from the list         |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.append(x)"                  | appends *x* to the end of the    |                       |
+|                                | sequence (same as                |                       |
+|                                | "s[len(s):len(s)] = [x]")        |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.clear()"                    | removes all items from *s* (same | (5)                   |
+|                                | as "del s[:]")                   |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.copy()"                     | creates a shallow copy of *s*    | (5)                   |
+|                                | (same as "s[:]")                 |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.extend(t)" or "s += t"      | extends *s* with the contents of |                       |
+|                                | *t* (for the most part the same  |                       |
+|                                | as "s[len(s):len(s)] = t")       |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s *= n"                       | updates *s* with its contents    | (6)                   |
+|                                | repeated *n* times               |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.insert(i, x)"               | inserts *x* into *s* at the      |                       |
+|                                | index given by *i* (same as      |                       |
+|                                | "s[i:i] = [x]")                  |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.pop()" or "s.pop(i)"        | retrieves the item at *i* and    | (2)                   |
+|                                | also removes it from *s*         |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.remove(x)"                  | removes the first item from *s*  | (3)                   |
+|                                | where "s[i]" is equal to *x*     |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.reverse()"                  | reverses the items of *s* in     | (4)                   |
+|                                | place                            |                       |
++--------------------------------+----------------------------------+-----------------------+
+
+Notes:
+
+1. If *k* is not equal to "1", *t* must have the same length as the
+   slice it is replacing.
+
+2. The optional argument *i* defaults to "-1", so that by default the
+   last item is removed and returned.
+
+3. "remove()" raises "ValueError" when *x* is not found in *s*.
+
+4. The "reverse()" method modifies the sequence in place for economy
+   of space when reversing a large sequence.  To remind users that it
+   operates by side effect, it does not return the reversed sequence.
+
+5. "clear()" and "copy()" are included for consistency with the
+   interfaces of mutable containers that don’t support slicing
+   operations (such as "dict" and "set"). "copy()" is not part of the
+   "collections.abc.MutableSequence" ABC, but most concrete mutable
+   sequence classes provide it.
+
+   Added in version 3.3: "clear()" and "copy()" methods.
+
+6. The value *n* is an integer, or an object implementing
+   "__index__()".  Zero and negative values of *n* clear the sequence.
+   Items in the sequence are not copied; they are referenced multiple
+   times, as explained for "s * n" under Common Sequence Operations.
+
+
+Lists
+=====
+
+Lists are mutable sequences, typically used to store collections of
+homogeneous items (where the precise degree of similarity will vary by
+application).
+
+class list([iterable])
+
+   Lists may be constructed in several ways:
+
+   * Using a pair of square brackets to denote the empty list: "[]"
+
+   * Using square brackets, separating items with commas: "[a]", "[a,
+     b, c]"
+
+   * Using a list comprehension: "[x for x in iterable]"
+
+   * Using the type constructor: "list()" or "list(iterable)"
+
+   The constructor builds a list whose items are the same and in the
+   same order as *iterable*’s items.  *iterable* may be either a
+   sequence, a container that supports iteration, or an iterator
+   object.  If *iterable* is already a list, a copy is made and
+   returned, similar to "iterable[:]". For example, "list('abc')"
+   returns "['a', 'b', 'c']" and "list( (1, 2, 3) )" returns "[1, 2,
+   3]". If no argument is given, the constructor creates a new empty
+   list, "[]".
+
+   Many other operations also produce lists, including the "sorted()"
+   built-in.
+
+   Lists implement all of the common and mutable sequence operations.
+   Lists also provide the following additional method:
+
+   sort(*, key=None, reverse=False)
+
+      This method sorts the list in place, using only "<" comparisons
+      between items. Exceptions are not suppressed - if any comparison
+      operations fail, the entire sort operation will fail (and the
+      list will likely be left in a partially modified state).
+
+      "sort()" accepts two arguments that can only be passed by
+      keyword (keyword-only arguments):
+
+      *key* specifies a function of one argument that is used to
+      extract a comparison key from each list element (for example,
+      "key=str.lower"). The key corresponding to each item in the list
+      is calculated once and then used for the entire sorting process.
+      The default value of "None" means that list items are sorted
+      directly without calculating a separate key value.
+
+      The "functools.cmp_to_key()" utility is available to convert a
+      2.x style *cmp* function to a *key* function.
+
+      *reverse* is a boolean value.  If set to "True", then the list
+      elements are sorted as if each comparison were reversed.
+
+      This method modifies the sequence in place for economy of space
+      when sorting a large sequence.  To remind users that it operates
+      by side effect, it does not return the sorted sequence (use
+      "sorted()" to explicitly request a new sorted list instance).
+
+      The "sort()" method is guaranteed to be stable.  A sort is
+      stable if it guarantees not to change the relative order of
+      elements that compare equal — this is helpful for sorting in
+      multiple passes (for example, sort by department, then by salary
+      grade).
+
+      For sorting examples and a brief sorting tutorial, see Sorting
+      Techniques.
+
+      **CPython implementation detail:** While a list is being sorted,
+      the effect of attempting to mutate, or even inspect, the list is
+      undefined.  The C implementation of Python makes the list appear
+      empty for the duration, and raises "ValueError" if it can detect
+      that the list has been mutated during a sort.
+
+
+Tuples
+======
+
+Tuples are immutable sequences, typically used to store collections of
+heterogeneous data (such as the 2-tuples produced by the "enumerate()"
+built-in). Tuples are also used for cases where an immutable sequence
+of homogeneous data is needed (such as allowing storage in a "set" or
+"dict" instance).
+
+class tuple([iterable])
+
+   Tuples may be constructed in a number of ways:
+
+   * Using a pair of parentheses to denote the empty tuple: "()"
+
+   * Using a trailing comma for a singleton tuple: "a," or "(a,)"
+
+   * Separating items with commas: "a, b, c" or "(a, b, c)"
+
+   * Using the "tuple()" built-in: "tuple()" or "tuple(iterable)"
+
+   The constructor builds a tuple whose items are the same and in the
+   same order as *iterable*’s items.  *iterable* may be either a
+   sequence, a container that supports iteration, or an iterator
+   object.  If *iterable* is already a tuple, it is returned
+   unchanged. For example, "tuple('abc')" returns "('a', 'b', 'c')"
+   and "tuple( [1, 2, 3] )" returns "(1, 2, 3)". If no argument is
+   given, the constructor creates a new empty tuple, "()".
+
+   Note that it is actually the comma which makes a tuple, not the
+   parentheses. The parentheses are optional, except in the empty
+   tuple case, or when they are needed to avoid syntactic ambiguity.
+   For example, "f(a, b, c)" is a function call with three arguments,
+   while "f((a, b, c))" is a function call with a 3-tuple as the sole
+   argument.
+
+   Tuples implement all of the common sequence operations.
+
+For heterogeneous collections of data where access by name is clearer
+than access by index, "collections.namedtuple()" may be a more
+appropriate choice than a simple tuple object.
+
+
+Ranges
+======
+
+The "range" type represents an immutable sequence of numbers and is
+commonly used for looping a specific number of times in "for" loops.
+
+class range(stop)
+class range(start, stop[, step])
+
+   The arguments to the range constructor must be integers (either
+   built-in "int" or any object that implements the "__index__()"
+   special method).  If the *step* argument is omitted, it defaults to
+   "1". If the *start* argument is omitted, it defaults to "0". If
+   *step* is zero, "ValueError" is raised.
+
+   For a positive *step*, the contents of a range "r" are determined
+   by the formula "r[i] = start + step*i" where "i >= 0" and "r[i] <
+   stop".
+
+   For a negative *step*, the contents of the range are still
+   determined by the formula "r[i] = start + step*i", but the
+   constraints are "i >= 0" and "r[i] > stop".
+
+   A range object will be empty if "r[0]" does not meet the value
+   constraint. Ranges do support negative indices, but these are
+   interpreted as indexing from the end of the sequence determined by
+   the positive indices.
+
+   Ranges containing absolute values larger than "sys.maxsize" are
+   permitted but some features (such as "len()") may raise
+   "OverflowError".
+
+   Range examples:
+
+      >>> list(range(10))
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+      >>> list(range(1, 11))
+      [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+      >>> list(range(0, 30, 5))
+      [0, 5, 10, 15, 20, 25]
+      >>> list(range(0, 10, 3))
+      [0, 3, 6, 9]
+      >>> list(range(0, -10, -1))
+      [0, -1, -2, -3, -4, -5, -6, -7, -8, -9]
+      >>> list(range(0))
+      []
+      >>> list(range(1, 0))
+      []
+
+   Ranges implement all of the common sequence operations except
+   concatenation and repetition (due to the fact that range objects
+   can only represent sequences that follow a strict pattern and
+   repetition and concatenation will usually violate that pattern).
+
+   start
+
+      The value of the *start* parameter (or "0" if the parameter was
+      not supplied)
+
+   stop
+
+      The value of the *stop* parameter
+
+   step
+
+      The value of the *step* parameter (or "1" if the parameter was
+      not supplied)
+
+The advantage of the "range" type over a regular "list" or "tuple" is
+that a "range" object will always take the same (small) amount of
+memory, no matter the size of the range it represents (as it only
+stores the "start", "stop" and "step" values, calculating individual
+items and subranges as needed).
+
+Range objects implement the "collections.abc.Sequence" ABC, and
+provide features such as containment tests, element index lookup,
+slicing and support for negative indices (see Sequence Types — list,
+tuple, range):
+
+>>> r = range(0, 20, 2)
+>>> r
+range(0, 20, 2)
+>>> 11 in r
+False
+>>> 10 in r
+True
+>>> r.index(10)
+5
+>>> r[5]
+10
+>>> r[:5]
+range(0, 10, 2)
+>>> r[-1]
+18
+
+Testing range objects for equality with "==" and "!=" compares them as
+sequences.  That is, two range objects are considered equal if they
+represent the same sequence of values.  (Note that two range objects
+that compare equal might have different "start", "stop" and "step"
+attributes, for example "range(0) == range(2, 1, 3)" or "range(0, 3,
+2) == range(0, 4, 2)".)
+
+Changed in version 3.2: Implement the Sequence ABC. Support slicing
+and negative indices. Test "int" objects for membership in constant
+time instead of iterating through all items.
+
+Changed in version 3.3: Define ‘==’ and ‘!=’ to compare range objects
+based on the sequence of values they define (instead of comparing
+based on object identity).Added the "start", "stop" and "step"
+attributes.
+
+See also:
+
+  * The linspace recipe shows how to implement a lazy version of range
+    suitable for floating-point applications.
+''',
+    'typesseq-mutable': r'''Mutable Sequence Types
+**********************
+
+The operations in the following table are defined on mutable sequence
+types. The "collections.abc.MutableSequence" ABC is provided to make
+it easier to correctly implement these operations on custom sequence
+types.
+
+In the table *s* is an instance of a mutable sequence type, *t* is any
+iterable object and *x* is an arbitrary object that meets any type and
+value restrictions imposed by *s* (for example, "bytearray" only
+accepts integers that meet the value restriction "0 <= x <= 255").
+
++--------------------------------+----------------------------------+-----------------------+
+| Operation                      | Result                           | Notes                 |
+|================================|==================================|=======================|
+| "s[i] = x"                     | item *i* of *s* is replaced by   |                       |
+|                                | *x*                              |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s[i:j] = t"                   | slice of *s* from *i* to *j* is  |                       |
+|                                | replaced by the contents of the  |                       |
+|                                | iterable *t*                     |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "del s[i:j]"                   | same as "s[i:j] = []"            |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s[i:j:k] = t"                 | the elements of "s[i:j:k]" are   | (1)                   |
+|                                | replaced by those of *t*         |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "del s[i:j:k]"                 | removes the elements of          |                       |
+|                                | "s[i:j:k]" from the list         |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.append(x)"                  | appends *x* to the end of the    |                       |
+|                                | sequence (same as                |                       |
+|                                | "s[len(s):len(s)] = [x]")        |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.clear()"                    | removes all items from *s* (same | (5)                   |
+|                                | as "del s[:]")                   |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.copy()"                     | creates a shallow copy of *s*    | (5)                   |
+|                                | (same as "s[:]")                 |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.extend(t)" or "s += t"      | extends *s* with the contents of |                       |
+|                                | *t* (for the most part the same  |                       |
+|                                | as "s[len(s):len(s)] = t")       |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s *= n"                       | updates *s* with its contents    | (6)                   |
+|                                | repeated *n* times               |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.insert(i, x)"               | inserts *x* into *s* at the      |                       |
+|                                | index given by *i* (same as      |                       |
+|                                | "s[i:i] = [x]")                  |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.pop()" or "s.pop(i)"        | retrieves the item at *i* and    | (2)                   |
+|                                | also removes it from *s*         |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.remove(x)"                  | removes the first item from *s*  | (3)                   |
+|                                | where "s[i]" is equal to *x*     |                       |
++--------------------------------+----------------------------------+-----------------------+
+| "s.reverse()"                  | reverses the items of *s* in     | (4)                   |
+|                                | place                            |                       |
++--------------------------------+----------------------------------+-----------------------+
+
+Notes:
+
+1. If *k* is not equal to "1", *t* must have the same length as the
+   slice it is replacing.
+
+2. The optional argument *i* defaults to "-1", so that by default the
+   last item is removed and returned.
+
+3. "remove()" raises "ValueError" when *x* is not found in *s*.
+
+4. The "reverse()" method modifies the sequence in place for economy
+   of space when reversing a large sequence.  To remind users that it
+   operates by side effect, it does not return the reversed sequence.
+
+5. "clear()" and "copy()" are included for consistency with the
+   interfaces of mutable containers that don’t support slicing
+   operations (such as "dict" and "set"). "copy()" is not part of the
+   "collections.abc.MutableSequence" ABC, but most concrete mutable
+   sequence classes provide it.
+
+   Added in version 3.3: "clear()" and "copy()" methods.
+
+6. The value *n* is an integer, or an object implementing
+   "__index__()".  Zero and negative values of *n* clear the sequence.
+   Items in the sequence are not copied; they are referenced multiple
+   times, as explained for "s * n" under Common Sequence Operations.
+''',
+    'unary': r'''Unary arithmetic and bitwise operations
+***************************************
+
+All unary arithmetic and bitwise operations have the same priority:
+
+   u_expr ::= power | "-" u_expr | "+" u_expr | "~" u_expr
+
+The unary "-" (minus) operator yields the negation of its numeric
+argument; the operation can be overridden with the "__neg__()" special
+method.
+
+The unary "+" (plus) operator yields its numeric argument unchanged;
+the operation can be overridden with the "__pos__()" special method.
+
+The unary "~" (invert) operator yields the bitwise inversion of its
+integer argument.  The bitwise inversion of "x" is defined as
+"-(x+1)".  It only applies to integral numbers or to custom objects
+that override the "__invert__()" special method.
+
+In all three cases, if the argument does not have the proper type, a
+"TypeError" exception is raised.
+''',
+    'while': r'''The "while" statement
+*********************
+
+The "while" statement is used for repeated execution as long as an
+expression is true:
+
+   while_stmt ::= "while" assignment_expression ":" suite
+                  ["else" ":" suite]
+
+This repeatedly tests the expression and, if it is true, executes the
+first suite; if the expression is false (which may be the first time
+it is tested) the suite of the "else" clause, if present, is executed
+and the loop terminates.
+
+A "break" statement executed in the first suite terminates the loop
+without executing the "else" clause’s suite.  A "continue" statement
+executed in the first suite skips the rest of the suite and goes back
+to testing the expression.
+''',
+    'with': r'''The "with" statement
+********************
+
+The "with" statement is used to wrap the execution of a block with
+methods defined by a context manager (see section With Statement
+Context Managers). This allows common "try"…"except"…"finally" usage
+patterns to be encapsulated for convenient reuse.
+
+   with_stmt          ::= "with" ( "(" with_stmt_contents ","? ")" | with_stmt_contents ) ":" suite
+   with_stmt_contents ::= with_item ("," with_item)*
+   with_item          ::= expression ["as" target]
+
+The execution of the "with" statement with one “item” proceeds as
+follows:
+
+1. The context expression (the expression given in the "with_item") is
+   evaluated to obtain a context manager.
+
+2. The context manager’s "__enter__()" is loaded for later use.
+
+3. The context manager’s "__exit__()" is loaded for later use.
+
+4. The context manager’s "__enter__()" method is invoked.
+
+5. If a target was included in the "with" statement, the return value
+   from "__enter__()" is assigned to it.
+
+   Note:
+
+     The "with" statement guarantees that if the "__enter__()" method
+     returns without an error, then "__exit__()" will always be
+     called. Thus, if an error occurs during the assignment to the
+     target list, it will be treated the same as an error occurring
+     within the suite would be. See step 7 below.
+
+6. The suite is executed.
+
+7. The context manager’s "__exit__()" method is invoked.  If an
+   exception caused the suite to be exited, its type, value, and
+   traceback are passed as arguments to "__exit__()". Otherwise, three
+   "None" arguments are supplied.
+
+   If the suite was exited due to an exception, and the return value
+   from the "__exit__()" method was false, the exception is reraised.
+   If the return value was true, the exception is suppressed, and
+   execution continues with the statement following the "with"
+   statement.
+
+   If the suite was exited for any reason other than an exception, the
+   return value from "__exit__()" is ignored, and execution proceeds
+   at the normal location for the kind of exit that was taken.
+
+The following code:
+
+   with EXPRESSION as TARGET:
+       SUITE
+
+is semantically equivalent to:
+
+   manager = (EXPRESSION)
+   enter = type(manager).__enter__
+   exit = type(manager).__exit__
+   value = enter(manager)
+   hit_except = False
+
+   try:
+       TARGET = value
+       SUITE
+   except:
+       hit_except = True
+       if not exit(manager, *sys.exc_info()):
+           raise
+   finally:
+       if not hit_except:
+           exit(manager, None, None, None)
+
+With more than one item, the context managers are processed as if
+multiple "with" statements were nested:
+
+   with A() as a, B() as b:
+       SUITE
+
+is semantically equivalent to:
+
+   with A() as a:
+       with B() as b:
+           SUITE
+
+You can also write multi-item context managers in multiple lines if
+the items are surrounded by parentheses. For example:
+
+   with (
+       A() as a,
+       B() as b,
+   ):
+       SUITE
+
+Changed in version 3.1: Support for multiple context expressions.
+
+Changed in version 3.10: Support for using grouping parentheses to
+break the statement in multiple lines.
+
+See also:
+
+  **PEP 343** - The “with” statement
+     The specification, background, and examples for the Python "with"
+     statement.
+''',
+    'yield': r'''The "yield" statement
+*********************
+
+   yield_stmt ::= yield_expression
+
+A "yield" statement is semantically equivalent to a yield expression.
+The "yield" statement can be used to omit the parentheses that would
+otherwise be required in the equivalent yield expression statement.
+For example, the yield statements
+
+   yield <expr>
+   yield from <expr>
+
+are equivalent to the yield expression statements
+
+   (yield <expr>)
+   (yield from <expr>)
+
+Yield expressions and statements are only used when defining a
+*generator* function, and are only used in the body of the generator
+function.  Using "yield" in a function definition is sufficient to
+cause that definition to create a generator function instead of a
+normal function.
+
+For full details of "yield" semantics, refer to the Yield expressions
+section.
+''',
+}
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          # Wrapper module for _ssl, providing some additional facilities
+# implemented in Python.  Written by Bill Janssen.
+
+"""This module provides some more Pythonic support for SSL.
+
+Object types:
+
+  SSLSocket -- subtype of socket.socket which does SSL over the socket
+
+Exceptions:
+
+  SSLError -- exception raised for I/O errors
+
+Functions:
+
+  cert_time_to_seconds -- convert time string used for certificate
+                          notBefore and notAfter functions to integer
+                          seconds past the Epoch (the time values
+                          returned from time.time())
+
+  get_server_certificate (addr, ssl_version, ca_certs, timeout) -- Retrieve the
+                          certificate from the server at the specified
+                          address and return it as a PEM-encoded string
+
+
+Integer constants:
+
+SSL_ERROR_ZERO_RETURN
+SSL_ERROR_WANT_READ
+SSL_ERROR_WANT_WRITE
+SSL_ERROR_WANT_X509_LOOKUP
+SSL_ERROR_SYSCALL
+SSL_ERROR_SSL
+SSL_ERROR_WANT_CONNECT
+
+SSL_ERROR_EOF
+SSL_ERROR_INVALID_ERROR_CODE
+
+The following group define certificate requirements that one side is
+allowing/requiring from the other side:
+
+CERT_NONE - no certificates from the other side are required (or will
+            be looked at if provided)
+CERT_OPTIONAL - certificates are not required, but if provided will be
+                validated, and if validation fails, the connection will
+                also fail
+CERT_REQUIRED - certificates are required, and will be validated, and
+                if validation fails, the connection will also fail
+
+The following constants identify various SSL protocol variants:
+
+PROTOCOL_SSLv2
+PROTOCOL_SSLv3
+PROTOCOL_SSLv23
+PROTOCOL_TLS
+PROTOCOL_TLS_CLIENT
+PROTOCOL_TLS_SERVER
+PROTOCOL_TLSv1
+PROTOCOL_TLSv1_1
+PROTOCOL_TLSv1_2
+
+The following constants identify various SSL alert message descriptions as per
+http://www.iana.org/assignments/tls-parameters/tls-parameters.xml#tls-parameters-6
+
+ALERT_DESCRIPTION_CLOSE_NOTIFY
+ALERT_DESCRIPTION_UNEXPECTED_MESSAGE
+ALERT_DESCRIPTION_BAD_RECORD_MAC
+ALERT_DESCRIPTION_RECORD_OVERFLOW
+ALERT_DESCRIPTION_DECOMPRESSION_FAILURE
+ALERT_DESCRIPTION_HANDSHAKE_FAILURE
+ALERT_DESCRIPTION_BAD_CERTIFICATE
+ALERT_DESCRIPTION_UNSUPPORTED_CERTIFICATE
+ALERT_DESCRIPTION_CERTIFICATE_REVOKED
+ALERT_DESCRIPTION_CERTIFICATE_EXPIRED
+ALERT_DESCRIPTION_CERTIFICATE_UNKNOWN
+ALERT_DESCRIPTION_ILLEGAL_PARAMETER
+ALERT_DESCRIPTION_UNKNOWN_CA
+ALERT_DESCRIPTION_ACCESS_DENIED
+ALERT_DESCRIPTION_DECODE_ERROR
+ALERT_DESCRIPTION_DECRYPT_ERROR
+ALERT_DESCRIPTION_PROTOCOL_VERSION
+ALERT_DESCRIPTION_INSUFFICIENT_SECURITY
+ALERT_DESCRIPTION_INTERNAL_ERROR
+ALERT_DESCRIPTION_USER_CANCELLED
+ALERT_DESCRIPTION_NO_RENEGOTIATION
+ALERT_DESCRIPTION_UNSUPPORTED_EXTENSION
+ALERT_DESCRIPTION_CERTIFICATE_UNOBTAINABLE
+ALERT_DESCRIPTION_UNRECOGNIZED_NAME
+ALERT_DESCRIPTION_BAD_CERTIFICATE_STATUS_RESPONSE
+ALERT_DESCRIPTION_BAD_CERTIFICATE_HASH_VALUE
+ALERT_DESCRIPTION_UNKNOWN_PSK_IDENTITY
+"""
+
+import sys
+import os
+from collections import namedtuple
+from enum import Enum as _Enum, IntEnum as _IntEnum, IntFlag as _IntFlag
+from enum import _simple_enum
+
+import _ssl             # if we can't import it, let the error propagate
+
+from _ssl import OPENSSL_VERSION_NUMBER, OPENSSL_VERSION_INFO, OPENSSL_VERSION
+from _ssl import _SSLContext, MemoryBIO, SSLSession
+from _ssl import (
+    SSLError, SSLZeroReturnError, SSLWantReadError, SSLWantWriteError,
+    SSLSyscallError, SSLEOFError, SSLCertVerificationError
+    )
+from _ssl import txt2obj as _txt2obj, nid2obj as _nid2obj
+from _ssl import RAND_status, RAND_add, RAND_bytes
+try:
+    from _ssl import RAND_egd
+except ImportError:
+    # LibreSSL does not provide RAND_egd
+    pass
+
+
+from _ssl import (
+    HAS_SNI, HAS_ECDH, HAS_NPN, HAS_ALPN, HAS_SSLv2, HAS_SSLv3, HAS_TLSv1,
+    HAS_TLSv1_1, HAS_TLSv1_2, HAS_TLSv1_3
+)
+from _ssl import _DEFAULT_CIPHERS, _OPENSSL_API_VERSION
+
+_IntEnum._convert_(
+    '_SSLMethod', __name__,
+    lambda name: name.startswith('PROTOCOL_') and name != 'PROTOCOL_SSLv23',
+    source=_ssl)
+
+_IntFlag._convert_(
+    'Options', __name__,
+    lambda name: name.startswith('OP_'),
+    source=_ssl)
+
+_IntEnum._convert_(
+    'AlertDescription', __name__,
+    lambda name: name.startswith('ALERT_DESCRIPTION_'),
+    source=_ssl)
+
+_IntEnum._convert_(
+    'SSLErrorNumber', __name__,
+    lambda name: name.startswith('SSL_ERROR_'),
+    source=_ssl)
+
+_IntFlag._convert_(
+    'VerifyFlags', __name__,
+    lambda name: name.startswith('VERIFY_'),
+    source=_ssl)
+
+_IntEnum._convert_(
+    'VerifyMode', __name__,
+    lambda name: name.startswith('CERT_'),
+    source=_ssl)
+
+PROTOCOL_SSLv23 = _SSLMethod.PROTOCOL_SSLv23 = _SSLMethod.PROTOCOL_TLS
+_PROTOCOL_NAMES = {value: name for name, value in _SSLMethod.__members__.items()}
+
+_SSLv2_IF_EXISTS = getattr(_SSLMethod, 'PROTOCOL_SSLv2', None)
+
+
+@_simple_enum(_IntEnum)
+class TLSVersion:
+    MINIMUM_SUPPORTED = _ssl.PROTO_MINIMUM_SUPPORTED
+    SSLv3 = _ssl.PROTO_SSLv3
+    TLSv1 = _ssl.PROTO_TLSv1
+    TLSv1_1 = _ssl.PROTO_TLSv1_1
+    TLSv1_2 = _ssl.PROTO_TLSv1_2
+    TLSv1_3 = _ssl.PROTO_TLSv1_3
+    MAXIMUM_SUPPORTED = _ssl.PROTO_MAXIMUM_SUPPORTED
+
+
+@_simple_enum(_IntEnum)
+class _TLSContentType:
+    """Content types (record layer)
+
+    See RFC 8446, section B.1
+    """
+    CHANGE_CIPHER_SPEC = 20
+    ALERT = 21
+    HANDSHAKE = 22
+    APPLICATION_DATA = 23
+    # pseudo content types
+    HEADER = 0x100
+    INNER_CONTENT_TYPE = 0x101
+
+
+@_simple_enum(_IntEnum)
+class _TLSAlertType:
+    """Alert types for TLSContentType.ALERT messages
+
+    See RFC 8466, section B.2
+    """
+    CLOSE_NOTIFY = 0
+    UNEXPECTED_MESSAGE = 10
+    BAD_RECORD_MAC = 20
+    DECRYPTION_FAILED = 21
+    RECORD_OVERFLOW = 22
+    DECOMPRESSION_FAILURE = 30
+    HANDSHAKE_FAILURE = 40
+    NO_CERTIFICATE = 41
+    BAD_CERTIFICATE = 42
+    UNSUPPORTED_CERTIFICATE = 43
+    CERTIFICATE_REVOKED = 44
+    CERTIFICATE_EXPIRED = 45
+    CERTIFICATE_UNKNOWN = 46
+    ILLEGAL_PARAMETER = 47
+    UNKNOWN_CA = 48
+    ACCESS_DENIED = 49
+    DECODE_ERROR = 50
+    DECRYPT_ERROR = 51
+    EXPORT_RESTRICTION = 60
+    PROTOCOL_VERSION = 70
+    INSUFFICIENT_SECURITY = 71
+    INTERNAL_ERROR = 80
+    INAPPROPRIATE_FALLBACK = 86
+    USER_CANCELED = 90
+    NO_RENEGOTIATION = 100
+    MISSING_EXTENSION = 109
+    UNSUPPORTED_EXTENSION = 110
+    CERTIFICATE_UNOBTAINABLE = 111
+    UNRECOGNIZED_NAME = 112
+    BAD_CERTIFICATE_STATUS_RESPONSE = 113
+    BAD_CERTIFICATE_HASH_VALUE = 114
+    UNKNOWN_PSK_IDENTITY = 115
+    CERTIFICATE_REQUIRED = 116
+    NO_APPLICATION_PROTOCOL = 120
+
+
+@_simple_enum(_IntEnum)
+class _TLSMessageType:
+    """Message types (handshake protocol)
+
+    See RFC 8446, section B.3
+    """
+    HELLO_REQUEST = 0
+    CLIENT_HELLO = 1
+    SERVER_HELLO = 2
+    HELLO_VERIFY_REQUEST = 3
+    NEWSESSION_TICKET = 4
+    END_OF_EARLY_DATA = 5
+    HELLO_RETRY_REQUEST = 6
+    ENCRYPTED_EXTENSIONS = 8
+    CERTIFICATE = 11
+    SERVER_KEY_EXCHANGE = 12
+    CERTIFICATE_REQUEST = 13
+    SERVER_DONE = 14
+    CERTIFICATE_VERIFY = 15
+    CLIENT_KEY_EXCHANGE = 16
+    FINISHED = 20
+    CERTIFICATE_URL = 21
+    CERTIFICATE_STATUS = 22
+    SUPPLEMENTAL_DATA = 23
+    KEY_UPDATE = 24
+    NEXT_PROTO = 67
+    MESSAGE_HASH = 254
+    CHANGE_CIPHER_SPEC = 0x0101
+
+
+if sys.platform == "win32":
+    from _ssl import enum_certificates, enum_crls
+
+from socket import socket, SOCK_STREAM, create_connection
+from socket import SOL_SOCKET, SO_TYPE, _GLOBAL_DEFAULT_TIMEOUT
+import socket as _socket
+import base64        # for DER-to-PEM translation
+import errno
+import warnings
+
+
+socket_error = OSError  # keep that public name in module namespace
+
+CHANNEL_BINDING_TYPES = ['tls-unique']
+
+HAS_NEVER_CHECK_COMMON_NAME = hasattr(_ssl, 'HOSTFLAG_NEVER_CHECK_SUBJECT')
+
+
+_RESTRICTED_SERVER_CIPHERS = _DEFAULT_CIPHERS
+
+CertificateError = SSLCertVerificationError
+
+
+def _dnsname_match(dn, hostname):
+    """Matching according to RFC 6125, section 6.4.3
+
+    - Hostnames are compared lower-case.
+    - For IDNA, both dn and hostname must be encoded as IDN A-label (ACE).
+    - Partial wildcards like 'www*.example.org', multiple wildcards, sole
+      wildcard or wildcards in labels other then the left-most label are not
+      supported and a CertificateError is raised.
+    - A wildcard must match at least one character.
+    """
+    if not dn:
+        return False
+
+    wildcards = dn.count('*')
+    # speed up common case w/o wildcards
+    if not wildcards:
+        return dn.lower() == hostname.lower()
+
+    if wildcards > 1:
+        raise CertificateError(
+            "too many wildcards in certificate DNS name: {!r}.".format(dn))
+
+    dn_leftmost, sep, dn_remainder = dn.partition('.')
+
+    if '*' in dn_remainder:
+        # Only match wildcard in leftmost segment.
+        raise CertificateError(
+            "wildcard can only be present in the leftmost label: "
+            "{!r}.".format(dn))
+
+    if not sep:
+        # no right side
+        raise CertificateError(
+            "sole wildcard without additional labels are not support: "
+            "{!r}.".format(dn))
+
+    if dn_leftmost != '*':
+        # no partial wildcard matching
+        raise CertificateError(
+            "partial wildcards in leftmost label are not supported: "
+            "{!r}.".format(dn))
+
+    hostname_leftmost, sep, hostname_remainder = hostname.partition('.')
+    if not hostname_leftmost or not sep:
+        # wildcard must match at least one char
+        return False
+    return dn_remainder.lower() == hostname_remainder.lower()
+
+
+def _inet_paton(ipname):
+    """Try to convert an IP address to packed binary form
+
+    Supports IPv4 addresses on all platforms and IPv6 on platforms with IPv6
+    support.
+    """
+    # inet_aton() also accepts strings like '1', '127.1', some also trailing
+    # data like '127.0.0.1 whatever'.
+    try:
+        addr = _socket.inet_aton(ipname)
+    except OSError:
+        # not an IPv4 address
+        pass
+    else:
+        if _socket.inet_ntoa(addr) == ipname:
+            # only accept injective ipnames
+            return addr
+        else:
+            # refuse for short IPv4 notation and additional trailing data
+            raise ValueError(
+                "{!r} is not a quad-dotted IPv4 address.".format(ipname)
+            )
+
+    try:
+        return _socket.inet_pton(_socket.AF_INET6, ipname)
+    except OSError:
+        raise ValueError("{!r} is neither an IPv4 nor an IP6 "
+                         "address.".format(ipname))
+    except AttributeError:
+        # AF_INET6 not available
+        pass
+
+    raise ValueError("{!r} is not an IPv4 address.".format(ipname))
+
+
+def _ipaddress_match(cert_ipaddress, host_ip):
+    """Exact matching of IP addresses.
+
+    RFC 6125 explicitly doesn't define an algorithm for this
+    (section 1.7.2 - "Out of Scope").
+    """
+    # OpenSSL may add a trailing newline to a subjectAltName's IP address,
+    # commonly with IPv6 addresses. Strip off trailing \n.
+    ip = _inet_paton(cert_ipaddress.rstrip())
+    return ip == host_ip
+
+
+DefaultVerifyPaths = namedtuple("DefaultVerifyPaths",
+    "cafile capath openssl_cafile_env openssl_cafile openssl_capath_env "
+    "openssl_capath")
+
+def get_default_verify_paths():
+    """Return paths to default cafile and capath.
+    """
+    parts = _ssl.get_default_verify_paths()
+
+    # environment vars shadow paths
+    cafile = os.environ.get(parts[0], parts[1])
+    capath = os.environ.get(parts[2], parts[3])
+
+    return DefaultVerifyPaths(cafile if os.path.isfile(cafile) else None,
+                              capath if os.path.isdir(capath) else None,
+                              *parts)
+
+
+class _ASN1Object(namedtuple("_ASN1Object", "nid shortname longname oid")):
+    """ASN.1 object identifier lookup
+    """
+    __slots__ = ()
+
+    def __new__(cls, oid):
+        return super().__new__(cls, *_txt2obj(oid, name=False))
+
+    @classmethod
+    def fromnid(cls, nid):
+        """Create _ASN1Object from OpenSSL numeric ID
+        """
+        return super().__new__(cls, *_nid2obj(nid))
+
+    @classmethod
+    def fromname(cls, name):
+        """Create _ASN1Object from short name, long name or OID
+        """
+        return super().__new__(cls, *_txt2obj(name, name=True))
+
+
+class Purpose(_ASN1Object, _Enum):
+    """SSLContext purpose flags with X509v3 Extended Key Usage objects
+    """
+    SERVER_AUTH = '1.3.6.1.5.5.7.3.1'
+    CLIENT_AUTH = '1.3.6.1.5.5.7.3.2'
+
+
+class SSLContext(_SSLContext):
+    """An SSLContext holds various SSL-related configuration options and
+    data, such as certificates and possibly a private key."""
+    _windows_cert_stores = ("CA", "ROOT")
+    _FALLBACK_CERT_FILE = "/etc/pki/tls/cert.pem"  # RHEL 8 and below, Fedora 33 and below
+    _FALLBACK_CERT_DIR = "/etc/pki/tls/certs"  # RHEL 8 and below, Fedora 33 and below
+
+    sslsocket_class = None  # SSLSocket is assigned later.
+    sslobject_class = None  # SSLObject is assigned later.
+
+    def __new__(cls, protocol=None, *args, **kwargs):
+        if protocol is None:
+            warnings.warn(
+                "ssl.SSLContext() without protocol argument is deprecated.",
+                category=DeprecationWarning,
+                stacklevel=2
+            )
+            protocol = PROTOCOL_TLS
+        self = _SSLContext.__new__(cls, protocol)
+        return self
+
+    def _encode_hostname(self, hostname):
+        if hostname is None:
+            return None
+        elif isinstance(hostname, str):
+            return hostname.encode('idna').decode('ascii')
+        else:
+            return hostname.decode('ascii')
+
+    def wrap_socket(self, sock, server_side=False,
+                    do_handshake_on_connect=True,
+                    suppress_ragged_eofs=True,
+                    server_hostname=None, session=None):
+        # SSLSocket class handles server_hostname encoding before it calls
+        # ctx._wrap_socket()
+        return self.sslsocket_class._create(
+            sock=sock,
+            server_side=server_side,
+            do_handshake_on_connect=do_handshake_on_connect,
+            suppress_ragged_eofs=suppress_ragged_eofs,
+            server_hostname=server_hostname,
+            context=self,
+            session=session
+        )
+
+    def wrap_bio(self, incoming, outgoing, server_side=False,
+                 server_hostname=None, session=None):
+        # Need to encode server_hostname here because _wrap_bio() can only
+        # handle ASCII str.
+        return self.sslobject_class._create(
+            incoming, outgoing, server_side=server_side,
+            server_hostname=self._encode_hostname(server_hostname),
+            session=session, context=self,
+        )
+
+    def set_npn_protocols(self, npn_protocols):
+        warnings.warn(
+            "ssl NPN is deprecated, use ALPN instead",
+            DeprecationWarning,
+            stacklevel=2
+        )
+        protos = bytearray()
+        for protocol in npn_protocols:
+            b = bytes(protocol, 'ascii')
+            if len(b) == 0 or len(b) > 255:
+                raise SSLError('NPN protocols must be 1 to 255 in length')
+            protos.append(len(b))
+            protos.extend(b)
+
+        self._set_npn_protocols(protos)
+
+    def set_servername_callback(self, server_name_callback):
+        if server_name_callback is None:
+            self.sni_callback = None
+        else:
+            if not callable(server_name_callback):
+                raise TypeError("not a callable object")
+
+            def shim_cb(sslobj, servername, sslctx):
+                servername = self._encode_hostname(servername)
+                return server_name_callback(sslobj, servername, sslctx)
+
+            self.sni_callback = shim_cb
+
+    def set_alpn_protocols(self, alpn_protocols):
+        protos = bytearray()
+        for protocol in alpn_protocols:
+            b = bytes(protocol, 'ascii')
+            if len(b) == 0 or len(b) > 255:
+                raise SSLError('ALPN protocols must be 1 to 255 in length')
+            protos.append(len(b))
+            protos.extend(b)
+
+        self._set_alpn_protocols(protos)
+
+    def _load_windows_store_certs(self, storename, purpose):
+        try:
+            for cert, encoding, trust in enum_certificates(storename):
+                # CA certs are never PKCS#7 encoded
+                if encoding == "x509_asn":
+                    if trust is True or purpose.oid in trust:
+                        try:
+                            self.load_verify_locations(cadata=cert)
+                        except SSLError as exc:
+                            warnings.warn(f"Bad certificate in Windows certificate store: {exc!s}")
+        except PermissionError:
+            warnings.warn("unable to enumerate Windows certificate store")
+
+    def load_default_certs(self, purpose=Purpose.SERVER_AUTH):
+        if not isinstance(purpose, _ASN1Object):
+            raise TypeError(purpose)
+        if sys.platform == "win32":
+            for storename in self._windows_cert_stores:
+                self._load_windows_store_certs(storename, purpose)
+        elif sys.platform == "linux":
+            _def_paths = _ssl.get_default_verify_paths()
+            if (_def_paths[0] not in os.environ and
+                not os.path.isfile(_def_paths[1]) and
+                os.path.isfile(self._FALLBACK_CERT_FILE)):
+                self.load_verify_locations(cafile=self._FALLBACK_CERT_FILE)
+            if (_def_paths[2] not in os.environ and
+                not os.path.isdir(_def_paths[3]) and
+                os.path.isdir(self._FALLBACK_CERT_DIR)):
+                self.load_verify_locations(capath=self._FALLBACK_CERT_DIR)
+        self.set_default_verify_paths()
+
+    if hasattr(_SSLContext, 'minimum_version'):
+        @property
+        def minimum_version(self):
+            return TLSVersion(super().minimum_version)
+
+        @minimum_version.setter
+        def minimum_version(self, value):
+            if value == TLSVersion.SSLv3:
+                self.options &= ~Options.OP_NO_SSLv3
+            super(SSLContext, SSLContext).minimum_version.__set__(self, value)
+
+        @property
+        def maximum_version(self):
+            return TLSVersion(super().maximum_version)
+
+        @maximum_version.setter
+        def maximum_version(self, value):
+            super(SSLContext, SSLContext).maximum_version.__set__(self, value)
+
+    @property
+    def options(self):
+        return Options(super().options)
+
+    @options.setter
+    def options(self, value):
+        super(SSLContext, SSLContext).options.__set__(self, value)
+
+    if hasattr(_ssl, 'HOSTFLAG_NEVER_CHECK_SUBJECT'):
+        @property
+        def hostname_checks_common_name(self):
+            ncs = self._host_flags & _ssl.HOSTFLAG_NEVER_CHECK_SUBJECT
+            return ncs != _ssl.HOSTFLAG_NEVER_CHECK_SUBJECT
+
+        @hostname_checks_common_name.setter
+        def hostname_checks_common_name(self, value):
+            if value:
+                self._host_flags &= ~_ssl.HOSTFLAG_NEVER_CHECK_SUBJECT
+            else:
+                self._host_flags |= _ssl.HOSTFLAG_NEVER_CHECK_SUBJECT
+    else:
+        @property
+        def hostname_checks_common_name(self):
+            return True
+
+    @property
+    def _msg_callback(self):
+        """TLS message callback
+
+        The message callback provides a debugging hook to analyze TLS
+        connections. The callback is called for any TLS protocol message
+        (header, handshake, alert, and more), but not for application data.
+        Due to technical  limitations, the callback can't be used to filter
+        traffic or to abort a connection. Any exception raised in the
+        callback is delayed until the handshake, read, or write operation
+        has been performed.
+
+        def msg_cb(conn, direction, version, content_type, msg_type, data):
+            pass
+
+        conn
+            :class:`SSLSocket` or :class:`SSLObject` instance
+        direction
+            ``read`` or ``write``
+        version
+            :class:`TLSVersion` enum member or int for unknown version. For a
+            frame header, it's the header version.
+        content_type
+            :class:`_TLSContentType` enum member or int for unsupported
+            content type.
+        msg_type
+            Either a :class:`_TLSContentType` enum number for a header
+            message, a :class:`_TLSAlertType` enum member for an alert
+            message, a :class:`_TLSMessageType` enum member for other
+            messages, or int for unsupported message types.
+        data
+            Raw, decrypted message content as bytes
+        """
+        inner = super()._msg_callback
+        if inner is not None:
+            return inner.user_function
+        else:
+            return None
+
+    @_msg_callback.setter
+    def _msg_callback(self, callback):
+        if callback is None:
+            super(SSLContext, SSLContext)._msg_callback.__set__(self, None)
+            return
+
+        if not hasattr(callback, '__call__'):
+            raise TypeError(f"{callback} is not callable.")
+
+        def inner(conn, direction, version, content_type, msg_type, data):
+            try:
+                version = TLSVersion(version)
+            except ValueError:
+                pass
+
+            try:
+                content_type = _TLSContentType(content_type)
+            except ValueError:
+                pass
+
+            if content_type == _TLSContentType.HEADER:
+                msg_enum = _TLSContentType
+            elif content_type == _TLSContentType.ALERT:
+                msg_enum = _TLSAlertType
+            else:
+                msg_enum = _TLSMessageType
+            try:
+                msg_type = msg_enum(msg_type)
+            except ValueError:
+                pass
+
+            return callback(conn, direction, version,
+                            content_type, msg_type, data)
+
+        inner.user_function = callback
+
+        super(SSLContext, SSLContext)._msg_callback.__set__(self, inner)
+
+    @property
+    def protocol(self):
+        return _SSLMethod(super().protocol)
+
+    @property
+    def verify_flags(self):
+        return VerifyFlags(super().verify_flags)
+
+    @verify_flags.setter
+    def verify_flags(self, value):
+        super(SSLContext, SSLContext).verify_flags.__set__(self, value)
+
+    @property
+    def verify_mode(self):
+        value = super().verify_mode
+        try:
+            return VerifyMode(value)
+        except ValueError:
+            return value
+
+    @verify_mode.setter
+    def verify_mode(self, value):
+        super(SSLContext, SSLContext).verify_mode.__set__(self, value)
+
+
+def create_default_context(purpose=Purpose.SERVER_AUTH, *, cafile=None,
+                           capath=None, cadata=None):
+    """Create a SSLContext object with default settings.
+
+    NOTE: The protocol and settings may change anytime without prior
+          deprecation. The values represent a fair balance between maximum
+          compatibility and security.
+    """
+    if not isinstance(purpose, _ASN1Object):
+        raise TypeError(purpose)
+
+    # SSLContext sets OP_NO_SSLv2, OP_NO_SSLv3, OP_NO_COMPRESSION,
+    # OP_CIPHER_SERVER_PREFERENCE, OP_SINGLE_DH_USE and OP_SINGLE_ECDH_USE
+    # by default.
+    if purpose == Purpose.SERVER_AUTH:
+        # verify certs and host name in client mode
+        context = SSLContext(PROTOCOL_TLS_CLIENT)
+        context.verify_mode = CERT_REQUIRED
+        context.check_hostname = True
+    elif purpose == Purpose.CLIENT_AUTH:
+        context = SSLContext(PROTOCOL_TLS_SERVER)
+    else:
+        raise ValueError(purpose)
+
+    if cafile or capath or cadata:
+        context.load_verify_locations(cafile, capath, cadata)
+    elif context.verify_mode != CERT_NONE:
+        # no explicit cafile, capath or cadata but the verify mode is
+        # CERT_OPTIONAL or CERT_REQUIRED. Let's try to load default system
+        # root CA certificates for the given purpose. This may fail silently.
+        context.load_default_certs(purpose)
+    # OpenSSL 1.1.1 keylog file
+    if hasattr(context, 'keylog_filename'):
+        keylogfile = os.environ.get('SSLKEYLOGFILE')
+        if keylogfile and not sys.flags.ignore_environment:
+            context.keylog_filename = keylogfile
+    return context
+
+def _create_unverified_context(protocol=None, *, cert_reqs=CERT_NONE,
+                           check_hostname=False, purpose=Purpose.SERVER_AUTH,
+                           certfile=None, keyfile=None,
+                           cafile=None, capath=None, cadata=None):
+    """Create a SSLContext object for Python stdlib modules
+
+    All Python stdlib modules shall use this function to create SSLContext
+    objects in order to keep common settings in one place. The configuration
+    is less restrict than create_default_context()'s to increase backward
+    compatibility.
+    """
+    if not isinstance(purpose, _ASN1Object):
+        raise TypeError(purpose)
+
+    # SSLContext sets OP_NO_SSLv2, OP_NO_SSLv3, OP_NO_COMPRESSION,
+    # OP_CIPHER_SERVER_PREFERENCE, OP_SINGLE_DH_USE and OP_SINGLE_ECDH_USE
+    # by default.
+    if purpose == Purpose.SERVER_AUTH:
+        # verify certs and host name in client mode
+        if protocol is None:
+            protocol = PROTOCOL_TLS_CLIENT
+    elif purpose == Purpose.CLIENT_AUTH:
+        if protocol is None:
+            protocol = PROTOCOL_TLS_SERVER
+    else:
+        raise ValueError(purpose)
+
+    context = SSLContext(protocol)
+    context.check_hostname = check_hostname
+    if cert_reqs is not None:
+        context.verify_mode = cert_reqs
+    if check_hostname:
+        context.check_hostname = True
+
+    if keyfile and not certfile:
+        raise ValueError("certfile must be specified")
+    if certfile or keyfile:
+        context.load_cert_chain(certfile, keyfile)
+
+    # load CA root certs
+    if cafile or capath or cadata:
+        context.load_verify_locations(cafile, capath, cadata)
+    elif context.verify_mode != CERT_NONE:
+        # no explicit cafile, capath or cadata but the verify mode is
+        # CERT_OPTIONAL or CERT_REQUIRED. Let's try to load default system
+        # root CA certificates for the given purpose. This may fail silently.
+        context.load_default_certs(purpose)
+    # OpenSSL 1.1.1 keylog file
+    if hasattr(context, 'keylog_filename'):
+        keylogfile = os.environ.get('SSLKEYLOGFILE')
+        if keylogfile and not sys.flags.ignore_environment:
+            context.keylog_filename = keylogfile
+    return context
+
+# Used by http.client if no context is explicitly passed.
+_create_default_https_context = create_default_context
+
+
+# Backwards compatibility alias, even though it's not a public name.
+_create_stdlib_context = _create_unverified_context
+
+
+class SSLObject:
+    """This class implements an interface on top of a low-level SSL object as
+    implemented by OpenSSL. This object captures the state of an SSL connection
+    but does not provide any network IO itself. IO needs to be performed
+    through separate "BIO" objects which are OpenSSL's IO abstraction layer.
+
+    This class does not have a public constructor. Instances are returned by
+    ``SSLContext.wrap_bio``. This class is typically used by framework authors
+    that want to implement asynchronous IO for SSL through memory buffers.
+
+    When compared to ``SSLSocket``, this object lacks the following features:
+
+     * Any form of network IO, including methods such as ``recv`` and ``send``.
+     * The ``do_handshake_on_connect`` and ``suppress_ragged_eofs`` machinery.
+    """
+    def __init__(self, *args, **kwargs):
+        raise TypeError(
+            f"{self.__class__.__name__} does not have a public "
+            f"constructor. Instances are returned by SSLContext.wrap_bio()."
+        )
+
+    @classmethod
+    def _create(cls, incoming, outgoing, server_side=False,
+                 server_hostname=None, session=None, context=None):
+        if server_side:
+            if server_hostname:
+                raise ValueError("server_hostname can only be specified "
+                                 "in client mode")
+            if session is not None:
+                raise ValueError("session can only be specified in "
+                                 "client mode")
+        if context.check_hostname and server_hostname is None:
+            # Note: server_hostname='' is handled within _wrap_bio().
+            warnings.warn("check_hostname requires server_hostname",
+                          category=DeprecationWarning,
+                          stacklevel=3)
+
+        self = cls.__new__(cls)
+        sslobj = context._wrap_bio(
+            incoming, outgoing, server_side=server_side,
+            server_hostname=server_hostname,
+            owner=self, session=session
+        )
+        self._sslobj = sslobj
+        return self
+
+    @property
+    def context(self):
+        """The SSLContext that is currently in use."""
+        return self._sslobj.context
+
+    @context.setter
+    def context(self, ctx):
+        self._sslobj.context = ctx
+
+    @property
+    def session(self):
+        """The SSLSession for client socket."""
+        return self._sslobj.session
+
+    @session.setter
+    def session(self, session):
+        self._sslobj.session = session
+
+    @property
+    def session_reused(self):
+        """Was the client session reused during handshake"""
+        return self._sslobj.session_reused
+
+    @property
+    def server_side(self):
+        """Whether this is a server-side socket."""
+        return self._sslobj.server_side
+
+    @property
+    def server_hostname(self):
+        """The currently set server hostname (for SNI), or ``None`` if no
+        server hostname is set."""
+        return self._sslobj.server_hostname
+
+    def read(self, len=1024, buffer=None):
+        """Read up to 'len' bytes from the SSL object and return them.
+
+        If 'buffer' is provided, read into this buffer and return the number of
+        bytes read.
+        """
+        if buffer is not None:
+            v = self._sslobj.read(len, buffer)
+        else:
+            v = self._sslobj.read(len)
+        return v
+
+    def write(self, data):
+        """Write 'data' to the SSL object and return the number of bytes
+        written.
+
+        The 'data' argument must support the buffer interface.
+        """
+        return self._sslobj.write(data)
+
+    def getpeercert(self, binary_form=False):
+        """Returns a formatted version of the data in the certificate provided
+        by the other end of the SSL channel.
+
+        Return None if no certificate was provided, {} if a certificate was
+        provided, but not validated.
+        """
+        return self._sslobj.getpeercert(binary_form)
+
+    def selected_npn_protocol(self):
+        """Return the currently selected NPN protocol as a string, or ``None``
+        if a next protocol was not negotiated or if NPN is not supported by one
+        of the peers."""
+        warnings.warn(
+            "ssl NPN is deprecated, use ALPN instead",
+            DeprecationWarning,
+            stacklevel=2
+        )
+
+    def selected_alpn_protocol(self):
+        """Return the currently selected ALPN protocol as a string, or ``None``
+        if a next protocol was not negotiated or if ALPN is not supported by one
+        of the peers."""
+        return self._sslobj.selected_alpn_protocol()
+
+    def cipher(self):
+        """Return the currently selected cipher as a 3-tuple ``(name,
+        ssl_version, secret_bits)``."""
+        return self._sslobj.cipher()
+
+    def shared_ciphers(self):
+        """Return a list of ciphers shared by the client during the handshake or
+        None if this is not a valid server connection.
+        """
+        return self._sslobj.shared_ciphers()
+
+    def compression(self):
+        """Return the current compression algorithm in use, or ``None`` if
+        compression was not negotiated or not supported by one of the peers."""
+        return self._sslobj.compression()
+
+    def pending(self):
+        """Return the number of bytes that can be read immediately."""
+        return self._sslobj.pending()
+
+    def do_handshake(self):
+        """Start the SSL/TLS handshake."""
+        self._sslobj.do_handshake()
+
+    def unwrap(self):
+        """Start the SSL shutdown handshake."""
+        return self._sslobj.shutdown()
+
+    def get_channel_binding(self, cb_type="tls-unique"):
+        """Get channel binding data for current connection.  Raise ValueError
+        if the requested `cb_type` is not supported.  Return bytes of the data
+        or None if the data is not available (e.g. before the handshake)."""
+        return self._sslobj.get_channel_binding(cb_type)
+
+    def version(self):
+        """Return a string identifying the protocol version used by the
+        current SSL channel. """
+        return self._sslobj.version()
+
+    def verify_client_post_handshake(self):
+        return self._sslobj.verify_client_post_handshake()
+
+
+def _sslcopydoc(func):
+    """Copy docstring from SSLObject to SSLSocket"""
+    func.__doc__ = getattr(SSLObject, func.__name__).__doc__
+    return func
+
+
+class SSLSocket(socket):
+    """This class implements a subtype of socket.socket that wraps
+    the underlying OS socket in an SSL context when necessary, and
+    provides read and write methods over that channel. """
+
+    def __init__(self, *args, **kwargs):
+        raise TypeError(
+            f"{self.__class__.__name__} does not have a public "
+            f"constructor. Instances are returned by "
+            f"SSLContext.wrap_socket()."
+        )
+
+    @classmethod
+    def _create(cls, sock, server_side=False, do_handshake_on_connect=True,
+                suppress_ragged_eofs=True, server_hostname=None,
+                context=None, session=None):
+        if sock.getsockopt(SOL_SOCKET, SO_TYPE) != SOCK_STREAM:
+            raise NotImplementedError("only stream sockets are supported")
+        if server_side:
+            if server_hostname:
+                raise ValueError("server_hostname can only be specified "
+                                 "in client mode")
+            if session is not None:
+                raise ValueError("session can only be specified in "
+                                 "client mode")
+        if context.check_hostname and not server_hostname:
+            raise ValueError("check_hostname requires server_hostname")
+
+        sock_timeout = sock.gettimeout()
+        kwargs = dict(
+            family=sock.family, type=sock.type, proto=sock.proto,
+            fileno=sock.fileno()
+        )
+        self = cls.__new__(cls, **kwargs)
+        super(SSLSocket, self).__init__(**kwargs)
+        sock.detach()
+        # Now SSLSocket is responsible for closing the file descriptor.
+        try:
+            self._context = context
+            self._session = session
+            self._closed = False
+            self._sslobj = None
+            self.server_side = server_side
+            self.server_hostname = context._encode_hostname(server_hostname)
+            self.do_handshake_on_connect = do_handshake_on_connect
+            self.suppress_ragged_eofs = suppress_ragged_eofs
+
+            # See if we are connected
+            try:
+                self.getpeername()
+            except OSError as e:
+                if e.errno != errno.ENOTCONN:
+                    raise
+                connected = False
+                blocking = self.getblocking()
+                self.setblocking(False)
+                try:
+                    # We are not connected so this is not supposed to block, but
+                    # testing revealed otherwise on macOS and Windows so we do
+                    # the non-blocking dance regardless. Our raise when any data
+                    # is found means consuming the data is harmless.
+                    notconn_pre_handshake_data = self.recv(1)
+                except OSError as e:
+                    # EINVAL occurs for recv(1) on non-connected on unix sockets.
+                    if e.errno not in (errno.ENOTCONN, errno.EINVAL):
+                        raise
+                    notconn_pre_handshake_data = b''
+                self.setblocking(blocking)
+                if notconn_pre_handshake_data:
+                    # This prevents pending data sent to the socket before it was
+                    # closed from escaping to the caller who could otherwise
+                    # presume it came through a successful TLS connection.
+                    reason = "Closed before TLS handshake with data in recv buffer."
+                    notconn_pre_handshake_data_error = SSLError(e.errno, reason)
+                    # Add the SSLError attributes that _ssl.c always adds.
+                    notconn_pre_handshake_data_error.reason = reason
+                    notconn_pre_handshake_data_error.library = None
+                    try:
+                        raise notconn_pre_handshake_data_error
+                    finally:
+                        # Explicitly break the reference cycle.
+                        notconn_pre_handshake_data_error = None
+            else:
+                connected = True
+
+            self.settimeout(sock_timeout)  # Must come after setblocking() calls.
+            self._connected = connected
+            if connected:
+                # create the SSL object
+                self._sslobj = self._context._wrap_socket(
+                    self, server_side, self.server_hostname,
+                    owner=self, session=self._session,
+                )
+                if do_handshake_on_connect:
+                    timeout = self.gettimeout()
+                    if timeout == 0.0:
+                        # non-blocking
+                        raise ValueError("do_handshake_on_connect should not be specified for non-blocking sockets")
+                    self.do_handshake()
+        except:
+            try:
+                self.close()
+            except OSError:
+                pass
+            raise
+        return self
+
+    @property
+    @_sslcopydoc
+    def context(self):
+        return self._context
+
+    @context.setter
+    def context(self, ctx):
+        self._context = ctx
+        self._sslobj.context = ctx
+
+    @property
+    @_sslcopydoc
+    def session(self):
+        if self._sslobj is not None:
+            return self._sslobj.session
+
+    @session.setter
+    def session(self, session):
+        self._session = session
+        if self._sslobj is not None:
+            self._sslobj.session = session
+
+    @property
+    @_sslcopydoc
+    def session_reused(self):
+        if self._sslobj is not None:
+            return self._sslobj.session_reused
+
+    def dup(self):
+        raise NotImplementedError("Can't dup() %s instances" %
+                                  self.__class__.__name__)
+
+    def _checkClosed(self, msg=None):
+        # raise an exception here if you wish to check for spurious closes
+        pass
+
+    def _check_connected(self):
+        if not self._connected:
+            # getpeername() will raise ENOTCONN if the socket is really
+            # not connected; note that we can be connected even without
+            # _connected being set, e.g. if connect() first returned
+            # EAGAIN.
+            self.getpeername()
+
+    def read(self, len=1024, buffer=None):
+        """Read up to LEN bytes and return them.
+        Return zero-length string on EOF."""
+
+        self._checkClosed()
+        if self._sslobj is None:
+            raise ValueError("Read on closed or unwrapped SSL socket.")
+        try:
+            if buffer is not None:
+                return self._sslobj.read(len, buffer)
+            else:
+                return self._sslobj.read(len)
+        except SSLError as x:
+            if x.args[0] == SSL_ERROR_EOF and self.suppress_ragged_eofs:
+                if buffer is not None:
+                    return 0
+                else:
+                    return b''
+            else:
+                raise
+
+    def write(self, data):
+        """Write DATA to the underlying SSL channel.  Returns
+        number of bytes of DATA actually transmitted."""
+
+        self._checkClosed()
+        if self._sslobj is None:
+            raise ValueError("Write on closed or unwrapped SSL socket.")
+        return self._sslobj.write(data)
+
+    @_sslcopydoc
+    def getpeercert(self, binary_form=False):
+        self._checkClosed()
+        self._check_connected()
+        return self._sslobj.getpeercert(binary_form)
+
+    @_sslcopydoc
+    def selected_npn_protocol(self):
+        self._checkClosed()
+        warnings.warn(
+            "ssl NPN is deprecated, use ALPN instead",
+            DeprecationWarning,
+            stacklevel=2
+        )
+        return None
+
+    @_sslcopydoc
+    def selected_alpn_protocol(self):
+        self._checkClosed()
+        if self._sslobj is None or not _ssl.HAS_ALPN:
+            return None
+        else:
+            return self._sslobj.selected_alpn_protocol()
+
+    @_sslcopydoc
+    def cipher(self):
+        self._checkClosed()
+        if self._sslobj is None:
+            return None
+        else:
+            return self._sslobj.cipher()
+
+    @_sslcopydoc
+    def shared_ciphers(self):
+        self._checkClosed()
+        if self._sslobj is None:
+            return None
+        else:
+            return self._sslobj.shared_ciphers()
+
+    @_sslcopydoc
+   <?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>resource-fork</key>
+	<dict>
+		<key>blkx</key>
+		<array>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>Protective Master Boot Record（MBR：0）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAA
+				AAgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAgmE57TAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAACgAAABQAAAAMAAAAAAAAAAAAAAAAAAAABAAAA
+				AAAAAEsAAAAAAAAAHv////8AAAAAAAAAAAAAAAEAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+				</data>
+				<key>ID</key>
+				<string>-1</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>GPT Header（Primary GPT Header：1）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAAAAAAQAAAAAAAAABAAAAAAAAAAAA
+				AAgIAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAg6AOIeQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAACgAAABQAAAAMAAAAAAAAAAAAAAAAAAAABAAAA
+				AAAAAAAAAAAAAAAAS/////8AAAAAAAAAAAAAAAEAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+				</data>
+				<key>ID</key>
+				<string>0</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>GPT Partition Data（Primary GPT Table：2）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAAAAAAgAAAAAAAAAgAAAAAAAAAAAA
+				AAgIAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAg9VQx7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAACgAAABQAAAJoAAAAAAAAAAAAAAAAAAAAgAAAA
+				AAF/nf4AAAAAAAAAc/////8AAAAAAAAAAAAAACAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+				</data>
+				<key>ID</key>
+				<string>1</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>（Apple_Free：3）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAAAAAIgAAAAAAAAAGAAAAAAAAAAAA
+				AAgIAAAAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAACAAAAAgAAAJoAAAAAAAAAAAAAAAAAAAAGAAAA
+				AAJ9H1wAAAAAAAAAAP////8AAAAAAAAAAAAAAAYAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+				</data>
+				<key>ID</key>
+				<string>2</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>disk image（Apple_APFS：4）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAAAAAKAAAAAAAE7zoAAAAAAAAAAAA
+				AAgIAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAgZxC4dwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAKagAAABQAAAJoAAAAAAAAAAAAAAAAAAAfaAAAA
+				AAY06csAAAAAAAAahwAAAAAAAAAAAAAAAAAAB9oAAAAA
+				AAAAJgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAgAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAQAAAAAAAAAAVoAAAAAAAAAAAAAAAAAAAA
+				AIAAAAUAAAAFAAAAAAAAFWgAAAAAAAAAEAAAAAAAAAEu
+				AAAAAAAAACWAAAAFAAAABwAAAAAAABV4AAAAAAAAAAgA
+				AAAAAX+e0gAAAAAAAAAcgAAABQAAABMAAAAAAAAVgAAA
+				AAAAAAAIAAAAAAY1BFIAAAAAAAAAHYAAAAUAAAALAAAA
+				AAAAFYgAAAAAAAAACAAAAAAAm/EbAAAAAAAAAB2AAAAF
+				AAAADQAAAAAAABWQAAAAAAAAAAgAAAAAAJvxOAAAAAAA
+				AAAbgAAABQAAAA8AAAAAAAAVmAAAAAAAAAAIAAAAAACb
+				8VMAAAAAAAAAHYAAAAUAAAARAAAAAAAAFaAAAAAAAAAA
+				CAAAAAAAm/FwAAAAAAAAAB2AAAAFAAAAEwAAAAAAABWo
+				AAAAAAAAAAgAAAAAAJvxjQAAAAAAAAAdgAAABQAAABUA
+				AAAAAAAVsAAAAAAAAAAIAAAAAACb8aoAAAAAAAAAHYAA
+				AAUAAAAXAAAAAAAAFbgAAAAAAAAACAAAAAAAm/HHAAAA
+				AAAAAB8AAAAAAAAACwAAAAAAABXAAAAAAAAAACgAAAAA
+				AAAAAAAAAAAAAAAAgAAABQAAAGEAAAAAAAAV6AAAAAAA
+				AAIYAAAAAASGcg8AAAAAAACW7YAAAAUAAABhAAAAAAAA
+				GAAAAAAAAAAF6AAAAAADzIPMAAAAAAACKDKAAAAFAAAA
+				EwAAAAAAAB3oAAAAAAAACAAAAAAAAAABUwAAAAAAAw23
+				gAAABQAAABMAAAAAAAAl6AAAAAAAAAgAAAAAAAADDwoA
+				AAAAAAMBxYAAAAUAAAATAAAAAAAALegAAAAAAAAIAAAA
+				AAAABhDPAAAAAAAC6k2AAAAFAAAAFwAAAAAAADXoAAAA
+				AAAACAAAAAAAABfAXwAAAAAACkOjgAAABQAAABMAAAAA
+				AAA96AAAAAAAAAgAAAAAAAAI+xwAAAAAAA7FQ4AAAAUA
+				AAAXAAAAAAAARegAAAAAAAAIAAAAAAAAMl7FAAAAAAAM
+				bLuAAAAFAAAAEwAAAAAAAE3oAAAAAAAACAAAAAAAACIE
+				AgAAAAAACEBFgAAABQAAABMAAAAAAABV6AAAAAAAAAgA
+				AAAAAAAqREcAAAAAAAgafoAAAAUAAAATAAAAAAAAXegA
+				AAAAAAAIAAAAAAAAPsuAAAAAAAAGxyGAAAAFAAAAEwAA
+				AAAAAGXoAAAAAAAACAAAAAAAAEWSoQAAAAAAB9pLgAAA
+				BQAAABMAAAAAAABt6AAAAAAAAAgAAAAAAABNbOwAAAAA
+				AAgzYIAAAAUAAAATAAAAAAAAdegAAAAAAAAIAAAAAAAA
+				WFvMAAAAAAAHpSSAAAAFAAAAEwAAAAAAAH3oAAAAAAAA
+				CAAAAAAAAGAA8AAAAAAABxIsgAAABQAAABMAAAAAAACF
+				6AAAAAAAAAgAAAAAAABnExwAAAAAAAa5p4AAAAUAAAAT
+				AAAAAAAAjegAAAAAAAAIAAAAAAAAbczDAAAAAAAFynyA
+				AAAFAAAAEwAAAAAAAJXoAAAAAAAACAAAAAAAAHOXPwAA
+				AAAADKdIgAAABQAAABMAAAAAAACd6AAAAAAAAAgAAAAA
+				AACAPocAAAAAAAcA7YAAAAUAAAATAAAAAAAApegAAAAA
+				AAAIAAAAAAAAhz90AAAAAAAF3raAAAAFAAAAEwAAAAAA
+				AK3oAAAAAAAACAAAAAAAAI/YeAAAAAAABC6DAAAAAAAA
+				AAAAAAAAAAC16AAAAAAAAAFAAAAAAAAAAAAAAAAAAAAA
+				AIAAAAUAAAARAAAAAAAAtygAAAAAAAAIAAAAAAAAjR4q
+				AAAAAAACuk6AAAAFAAAAEQAAAAAAAL8oAAAAAAAACAAA
+				AAAAAJQG+wAAAAAAAu5+gAAABQAAABEAAAAAAADHKAAA
+				AAAAAAgAAAAAAACW9XkAAAAAAAT1+YAAAAUAAACHAAAA
+				AAAAzygAAAAAAAAIAAAAAAABJonNAAAAAAADkGyAAAAF
+				AAABuwAAAAAAANcoAAAAAAAAANgAAAAAAS1qigAAAAAA
+				AChLgAAABQAAAbsAAAAAAADYAAAAAAAAAAcoAAAAAAEy
+				WVQAAAAAAAImWoAAAAUAAADLAAAAAAAA3ygAAAAAAAAA
+				2AAAAAAHhE17AAAAAAAAUQKAAAAFAAAAywAAAAAAAOAA
+				AAAAAAAABygAAAAABo9gUgAAAAAABJoCgAAABQAAABMA
+				AAAAAADnKAAAAAAAAAgAAAAAAACb8ksAAAAAAAeU84AA
+				AAUAAAAVAAAAAAAA7ygAAAAAAAAIAAAAAAAAq6TPAAAA
+				AAAHPJSAAAAFAAAAEwAAAAAAAPcoAAAAAAAACAAAAAAA
+				AKOHPgAAAAAACB2RgAAABQAAABMAAAAAAAD/KAAAAAAA
+				AAgAAAAAAACy4WMAAAAAAAfbMIAAAAUAAAATAAAAAAAB
+				BygAAAAAAAAIAAAAAAAAuryTAAAAAAAG50OAAAAFAAAA
+				EwAAAAAAAQ8oAAAAAAAACAAAAAAAAMGj1gAAAAAACB8W
+				gAAABQAAABMAAAAAAAEXKAAAAAAAAAgAAAAAAADJwuwA
+				AAAAAAfzUoAAAAUAAAATAAAAAAABHygAAAAAAAAIAAAA
+				AAAA0bY+AAAAAAAHbjyAAAAFAAAAEwAAAAAAAScoAAAA
+				AAAACAAAAAAAANkkegAAAAAABxl6gAAABQAAABMAAAAA
+				AAEvKAAAAAAAAAgAAAAAAADgPfQAAAAAAAZbAoAAAAUA
+				AAATAAAAAAABNygAAAAAAAAIAAAAAAAA5pj2AAAAAAAI
+				tLWAAAAFAAAAEwAAAAAAAT8oAAAAAAAACAAAAAAAAO9N
+				qwAAAAAACfCkgAAABQAAABMAAAAAAAFHKAAAAAAAAAgA
+				AAAAAAD5Pk8AAAAAAAbYF4AAAAUAAAATAAAAAAABTygA
+				AAAAAAAIAAAAAAABABZmAAAAAAAF2LuAAAAFAAAAEwAA
+				AAAAAVcoAAAAAAAACAAAAAAAAQfqIwAAAAAAAfq6gAAA
+				BQAAABMAAAAAAAFfKAAAAAAAAAgAAAAAAAEJ5N0AAAAA
+				AANYmoAAAAUAAAATAAAAAAABZygAAAAAAAAIAAAAAAAB
+				DT13AAAAAAADYTGAAAAFAAAAEwAAAAAAAW8oAAAAAAAA
+				CAAAAAAAARCeqAAAAAAABJV8gAAABQAAAAsAAAAAAAF3
+				KAAAAAAAAAPQAAAAAAEF7yEAAAAAAAH7AgAAAAAAAAAA
+				AAAAAAABevgAAAAAAAAFCAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAYAAAAAAAAAAALgAAAAAAAAAAAAA
+				AAAAAAAAgAAABQAAABUAAAAAAAGAuAAAAAAAAAgAAAAA
+				AAEVNCQAAAAAAAeUKYAAAAUAAAAxAAAAAAABiLgAAAAA
+				AAAIAAAAAAABHMhNAAAAAAAE2aeAAAAFAAAAkwAAAAAA
+				AZC4AAAAAAAACAAAAAAAATSMhwAAAAAABHr3gAAABQAA
+				ALcAAAAAAAGYuAAAAAAAAAdIAAAAAAY7l/8AAAAAAANx
+				YIAAAAUAAAC3AAAAAAABoAAAAAAAAAAAuAAAAAAD2FdV
+				AAAAAAAAO6iAAAAFAAAAZwAAAAAAAaC4AAAAAAAACAAA
+				AAAAAS3A1wAAAAAABJh9gAAABQAAAOcAAAAAAAGouAAA
+				AAAAAAdIAAAAAAZe790AAAAAAAIKN4AAAAUAAADnAAAA
+				AAABsAAAAAAAAAAAuAAAAAABfxxlAAAAAAAANM2AAAAF
+				AAAAlwAAAAAAAbC4AAAAAAAACAAAAAAAAUNb9AAAAAAA
+				AjnTgAAABQAAAP8AAAAAAAG4uAAAAAAAAAdIAAAAAAOi
+				IQsAAAAAAAM7K4AAAAUAAAD/AAAAAAABwAAAAAAAAAAA
+				uAAAAAAFICpJAAAAAAAAV0uAAAAFAAABWwAAAAAAAcC4
+				AAAAAAAAB0gAAAAABQ5dxAAAAAAAAx3dgAAABQAAAVsA
+				AAAAAAHIAAAAAAAAAAC4AAAAAAWpZGAAAAAAAABTj4AA
+				AAUAAABJAAAAAAAByLgAAAAAAAAIAAAAAAABOQd+AAAA
+				AAAEhLuAAAAFAAABGwAAAAAAAdC4AAAAAAAAB0gAAAAA
+				BkNtmwAAAAAAA0MkgAAABQAAARsAAAAAAAHYAAAAAAAA
+				AAC4AAAAAAZb1wAAAAAAAABapIAAAAUAAAFBAAAAAAAB
+				2LgAAAAAAAAIAAAAAAADvJYQAAAAAAACAd6AAAAFAAAB
+				NwAAAAAAAeC4AAAAAAAACAAAAAAAA7cVZgAAAAAAAnLI
+				gAAABQAAARsAAAAAAAHouAAAAAAAAAdIAAAAAApb/xYA
+				AAAAAAQnpIAAAAUAAAEbAAAAAAAB8AAAAAAAAAAAuAAA
+				AAACsKh6AAAAAAAAcRqAAAAFAAAAhQAAAAAAAfC4AAAA
+				AAAACAAAAAAAAVEi4wAAAAAABHMBgAAABQAAANUAAAAA
+				AAH4uAAAAAAAAAgAAAAAAAOwOf0AAAAAAAPqLYAAAAUA
+				AAEHAAAAAAACALgAAAAAAAAHSAAAAAAFueMkAAAAAAAD
+				3SqAAAAFAAABBwAAAAAAAggAAAAAAAAAALgAAAAABHTC
+				EgAAAAAAAGqGgAAABQAAAKMAAAAAAAIIuAAAAAAAAAgA
+				AAAAAAFVleQAAAAAAAOSb4AAAAUAAADXAAAAAAACELgA
+				AAAAAAAHSAAAAAAFaecJAAAAAAADisOAAAAFAAAA1wAA
+				AAAAAhgAAAAAAAAAALgAAAAABHUsmAAAAAAAAIOrgAAA
+				BQAAAPQAAAAAAAIYuAAAAAAAAAdIAAAAAAW9wE4AAAAA
+				AALy/4AAAAUAAAD0AAAAAAACIAAAAAAAAAAAuAAAAAAE
+				dbBDAAAAAAAAZAqAAAAFAAAAiwAAAAAAAiC4AAAAAAAA
+				B0gAAAAABW1xzAAAAAAAA280gAAABQAAAIsAAAAAAAIo
+				AAAAAAAAAAC4AAAAAAF/UTIAAAAAAAA2XIAAAAUAAAAh
+				AAAAAAACKLgAAAAAAAAIAAAAAAABWSrSAAAAAAAEeFiA
+				AAAFAAAAEwAAAAAAAjC4AAAAAAAACAAAAAAAAV2jKgAA
+				AAAABB6rgAAABQAAACUAAAAAAAI4uAAAAAAAAAgAAAAA
+				AAFhwdUAAAAAAATgYYAAAAUAAAAtAAAAAAACQLgAAAAA
+				AAAIAAAAAAABZqI2AAAAAAAE6QWAAAAFAAAAFwAAAAAA
+				Aki4AAAAAAAACAAAAAAAAWuLOwAAAAAACkFggAAABQAA
+				AGkAAAAAAAJQuAAAAAAAAAgAAAAAAAEhofQAAAAAAAQr
+				F4AAAAUAAABrAAAAAAACWLgAAAAAAAAIAAAAAAABe1h8
+				AAAAAAADw+mAAAAFAAAARQAAAAAAAmC4AAAAAAAACAAA
+				AAAAAZRDbwAAAAAABIJ9gAAABQAAACkAAAAAAAJouAAA
+				AAAAAAgAAAAAAAGBXTQAAAAAAAUTQYAAAAUAAAATAAAA
+				AAACcLgAAAAAAAAIAAAAAAABhnB1AAAAAAAE2TSAAAAF
+				AAAAEwAAAAAAAni4AAAAAAAACAAAAAAAAYtJqQAAAAAA
+				BO4XgAAABQAAABMAAAAAAAKAuAAAAAAAAAgAAAAAAAGQ
+				N8AAAAAAAAQLr4AAAAUAAACPAAAAAAACiLgAAAAAAAAH
+				SAAAAAAKgedEAAAAAAADc0WAAAAFAAAAjwAAAAAAApAA
+				AAAAAAAAALgAAAAAAZrziQAAAAAAAGU/gAAABQAAAF8A
+				AAAAAAKQuAAAAAAAAAgAAAAAAAFFlccAAAAAAASs/YAA
+				AAUAAAALAAAAAAACmLgAAAAAAAAAkAAAAAABnJsgAAAA
+				AAAARDyAAAAFAAAAAwAAAAAAAplIAAAAAAAAAAgAAAAA
+				AZyanAAAAAAAAACEgAAABQAAAE4AAAAAAAKZUAAAAAAA
+				AALYAAAAAAQASYYAAAAAAAGMzYAAAAUAAAAFAAAAAAAC
+				nCgAAAAAAAAAKAAAAAAAm+tyAAAAAAAABPKAAAAFAAAA
+				JQAAAAAAApxQAAAAAAAAA7AAAAAABkawvwAAAAAAAfQL
+				gAAABQAAACUAAAAAAAKgAAAAAAAAAAAIAAAAAAaT+lQA
+				AAAAAAAGpIAAAAUAAAAhAAAAAAACoAgAAAAAAAAIAAAA
+				AAAAVaBMAAAAAAACc+GAAAAFAAAANQAAAAAAAqgIAAAA
+				AAAACAAAAAAAAZjF7AAAAAAAAi2dgAAABQAAAC8AAAAA
+				AAKwCAAAAAAAAAgAAAAAAAEqGjkAAAAAAANQUYAAAAUA
+				AAATAAAAAAACuAgAAAAAAAAIAAAAAAABdcybAAAAAAAF
+				i+GAAAAFAAAA/wAAAAAAAsAIAAAAAAAAB/gAAAAAAT2M
+				OQAAAAAABCfOgAAABQAAAP8AAAAAAALIAAAAAAAAAAAI
+				AAAAAAVw4QAAAAAAAAAHY4AAAAUAAABLAAAAAAACyAgA
+				AAAAAAAIAAAAAAACm1j1AAAAAAAKIB+AAAAFAAAAPwAA
+				AAAAAtAIAAAAAAAACAAAAAAAAozfXAAAAAAADnmZgAAA
+				BQAAAH8AAAAAAALYCAAAAAAAAAf4AAAAAAn1kKkAAAAA
+				AA0xQgAAAAGAAAB/AAAAAAAC4AAAAAAAAAAACAAAAAAG
+				SKTKAAAAAAAAEACAAAAFAAAAUQAAAAAAAuAIAAAAAAAA
+				CAAAAAAAArK1iAAAAAAACNyrgAAABQAAAH0AAAAAAALo
+				CAAAAAAAAAgAAAAAAAOlXsYAAAAAAAVjIoAAAAUAAADj
+				AAAAAAAC8AgAAAAAAAAH+AAAAAAKhVqJAAAAAAADP+qA
+				AAAFAAAA4wAAAAAAAvgAAAAAAAAAAAgAAAAAAYFYzwAA
+				AAAAAAQKgAAABQAAADsAAAAAAAL4CAAAAAAAAAgAAAAA
+				AAMu9FsAAAAAAAUwtYAAAAUAAAATAAAAAAADAAgAAAAA
+				AAAIAAAAAAABSkLEAAAAAAAFfbyAAAAFAAAAEwAAAAAA
+				AwgIAAAAAAAACAAAAAAAAruSMwAAAAAAA3+AgAAABQAA
+				ABMAAAAAAAMQCAAAAAAAAAgAAAAAAAK/EbMAAAAAAARN
+				4IAAAAUAAAATAAAAAAADGAgAAAAAAAAIAAAAAAACw1+T
+				AAAAAAAEml6AAAAFAAAAEwAAAAAAAyAIAAAAAAAACAAA
+				AAAAAsf58QAAAAAABQX6gAAABQAAABMAAAAAAAMoCAAA
+				AAAAAAgAAAAAAALM/+sAAAAAAAZURYAAAAUAAAATAAAA
+				AAADMAgAAAAAAAAIAAAAAAAC01QwAAAAAAAGA/iAAAAF
+				AAAAEwAAAAAAAzgIAAAAAAAACAAAAAAAAtlYKAAAAAAA
+				B8WxgAAABQAAABMAAAAAAANACAAAAAAAAAgAAAAAAALh
+				HdkAAAAAAAc2/oAAAAUAAAATAAAAAAADSAgAAAAAAAAI
+				AAAAAAAC6FTXAAAAAAAGx46AAAAFAAAAEwAAAAAAA1AI
+				AAAAAAAACAAAAAAAAu8cZQAAAAAAB2NFgAAABQAAABMA
+				AAAAAANYCAAAAAAAAAgAAAAAAAL2f6oAAAAAAAbYWIAA
+				AAUAAAATAAAAAAADYAgAAAAAAAAIAAAAAAAC/VgCAAAA
+				AAAEvl+AAAAFAAAAEwAAAAAAA2gIAAAAAAAACAAAAAAA
+				AwIWYQAAAAAAA9mDgAAABQAAABMAAAAAAANwCAAAAAAA
+				AAgAAAAAAAMF7+QAAAAAAARElIAAAAUAAAATAAAAAAAD
+				eAgAAAAAAAAIAAAAAAADCjR4AAAAAAAGXgKAAAAFAAAA
+				EwAAAAAAA4AIAAAAAAAACAAAAAAAAxCSegAAAAAABtSN
+				gAAABQAAABMAAAAAAAOICAAAAAAAAAgAAAAAAAMXZwcA
+				AAAAAASASYAAAAUAAAATAAAAAAADkAgAAAAAAAAIAAAA
+				AAADG+dQAAAAAAAGHyqAAAAFAAAAEwAAAAAAA5gIAAAA
+				AAAACAAAAAAAAyIGegAAAAAAA+7fgAAABQAAABMAAAAA
+				AAOgCAAAAAAAAAgAAAAAAAMl9VkAAAAAAAVWqoAAAAUA
+				AAATAAAAAAADqAgAAAAAAAAIAAAAAAADK0wDAAAAAAAD
+				qFiAAAAFAAAAEwAAAAAAA7AIAAAAAAAACAAAAAAAAzQl
+				EAAAAAAABtptgAAABQAAABMAAAAAAAO4CAAAAAAAAAgA
+				AAAAAAM6/30AAAAAAAbaP4AAAAUAAAATAAAAAAADwAgA
+				AAAAAAAIAAAAAAADQdm8AAAAAAAFvq2AAAAFAAAAEwAA
+				AAAAA8gIAAAAAAAACAAAAAAAA0eYaQAAAAAABbjbgAAA
+				BQAAABMAAAAAAAPQCAAAAAAAAAgAAAAAAANNUUQAAAAA
+				AAdNJYAAAAUAAAATAAAAAAAD2AgAAAAAAAAIAAAAAAAD
+				VJ5pAAAAAAAFwE6AAAAFAAAAEwAAAAAAA+AIAAAAAAAA
+				CAAAAAAAA16GwAAAAAAABXeSgAAABQAAABMAAAAAAAPo
+				CAAAAAAAAAgAAAAAAANj/lIAAAAAAAXRZ4AAAAUAAAAT
+				AAAAAAAD8AgAAAAAAAAIAAAAAAADac+5AAAAAAAE7ZWA
+				AAAFAAAAEwAAAAAAA/gIAAAAAAAACAAAAAAAA269TgAA
+				AAAABA3/gAAABQAAABMAAAAAAAQACAAAAAAAAAgAAAAA
+				AANyy00AAAAAAARek4AAAAUAAAATAAAAAAAECAgAAAAA
+				AAAIAAAAAAADdyngAAAAAAAHZYmAAAAFAAAAEwAAAAAA
+				BBAIAAAAAAAACAAAAAAAA36PaQAAAAAABCbzgAAABQAA
+				ABMAAAAAAAQYCAAAAAAAAAgAAAAAAAOCtlwAAAAAAARr
+				04AAAAUAAAATAAAAAAAEIAgAAAAAAAAIAAAAAAADhyIv
+				AAAAAAAGn56AAAAFAAAAEwAAAAAABCgIAAAAAAAACAAA
+				AAAAA43BzQAAAAAAA72rgAAABQAAABMAAAAAAAQwCAAA
+				AAAAAAgAAAAAAAORf3gAAAAAAAUp7YAAAAUAAAATAAAA
+				AAAEOAgAAAAAAAAIAAAAAAADlqllAAAAAAAFbBSAAAAF
+				AAAAEwAAAAAABEAIAAAAAAAACAAAAAAAA53pXgAAAAAA
+				AgCrgAAABQAAABMAAAAAAARICAAAAAAAAAgAAAAAAAOf
+				6gkAAAAAAAI3AoAAAAUAAAAHAAAAAAAEUAgAAAAAAAAB
+				8AAAAAADnBV5AAAAAAAB0+UAAAAAAAAAAAAAAAAABFH4
+				AAAAAAAABggAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAARYAAAAAAAAAACYAAAAAAAAAAAAAAAAAAAAAIAA
+				AAUAAAAtAAAAAAAEWJgAAAAAAAAIAAAAAAADqsHoAAAA
+				AAAFeBWAAAAFAAAAwwAAAAAABGCYAAAAAAAAB2gAAAAA
+				B2OdjwAAAAAAArW4gAAABQAAAMMAAAAAAARoAAAAAAAA
+				AACYAAAAAAR2FE0AAAAAAABDcoAAAAUAAAB9AAAAAAAE
+				aJgAAAAAAAAIAAAAAAADuYguAAAAAAADDeKAAAAFAAAC
+				3AAAAAAABHCYAAAAAAAAB2gAAAAAB1IBKQAAAAAAAiBu
+				gAAABQAAAtwAAAAAAAR4AAAAAAAAAACYAAAAAAXAs00A
+				AAAAAAAYBoAAAAUAAAOLAAAAAAAEeJgAAAAAAAAHaAAA
+				AAABm1jIAAAAAAABJjqAAAAFAAADiwAAAAAABIAAAAAA
+				AAAAAJgAAAAAArEZlAAAAAAAAEjJgAAABQAAA4gAAAAA
+				AASAmAAAAAAAAAdoAAAAAAFBtAcAAAAAAAE5Q4AAAAUA
+				AAOIAAAAAAAEiAAAAAAAAAAAmAAAAAAHZlNHAAAAAAAA
+				CtSAAAAFAAABZAAAAAAABIiYAAAAAAAAB2gAAAAABcny
+				jwAAAAAAA1W8gAAABQAAAWQAAAAAAASQAAAAAAAAAACY
+				AAAAAAQB1lMAAAAAAAAuF4AAAAUAAACLAAAAAAAEkJgA
+				AAAAAAAHaAAAAAAHLNolAAAAAAACrAOAAAAFAAAAiwAA
+				AAAABJgAAAAAAAAAAJgAAAAAAVEHjAAAAAAAABe1gAAA
+				BQAAABMAAAAAAASYmAAAAAAAAAgAAAAAAAF/nu4AAAAA
+				AAGrDYAAAAUAAAAXAAAAAAAEoJgAAAAAAAAIAAAAAAAD
+				wMPHAAAAAAAB17WAAAAFAAAAEwAAAAAABKiYAAAAAAAA
+				CAAAAAAAA76X7gAAAAAAAivZgAAABQAAABMAAAAAAASw
+				mAAAAAAAAAgAAAAAAAFPwIAAAAAAAAFHDIAAAAUAAABD
+				AAAAAAAEuJgAAAAAAAAIAAAAAAADxU87AAAAAAADoeaA
+				AAAFAAAAhQAAAAAABMCYAAAAAAAACAAAAAAAA8jxIQAA
+				AAAAA5KrgAAABQAAAsQAAAAAAATImAAAAAAAAAdoAAAA
+				AAc4ge8AAAAAAAI4c4AAAAUAAALEAAAAAAAE0AAAAAAA
+				AAAAmAAAAAABQu1KAAAAAAAAM9iAAAAFAAADlAAAAAAA
+				BNCYAAAAAAAAB2gAAAAABj8JXwAAAAAAAcZUgAAABQAA
+				A5QAAAAAAATYAAAAAAAAAACYAAAAAAYQUk8AAAAAAAAh
+				T4AAAAUAAAOIAAAAAAAE2JgAAAAAAAAHaAAAAAAEZISv
+				AAAAAAABsq+AAAAFAAADiAAAAAAABOAAAAAAAAAAAJgA
+				AAAAAZx/AgAAAAAAABiSgAAABQAAAXAAAAAAAATgmAAA
+				AAAAAAdoAAAAAAnobF0AAAAAAAMszIAAAAUAAAFwAAAA
+				AAAE6AAAAAAAAAAAmAAAAAAD2JL9AAAAAAAALEGAAAAF
+				AAAAXwAAAAAABOiYAAAAAAAACAAAAAAAA86y0wAAAAAA
+				AdEKgAAABQAAAQcAAAAAAATwmAAAAAAAAAdoAAAAAARv
+				XUwAAAAAAAFlcoAAAAUAAAEHAAAAAAAE+AAAAAAAAAAA
+				mAAAAAAFqbfvAAAAAAAAJXGAAAAFAAAAWwAAAAAABPiY
+				AAAAAAAACAAAAAAAA9CD3QAAAAAAAW9mgAAABQAAAYEA
+				AAAAAAUAmAAAAAAAAAdoAAAAAAXE1a4AAAAAAAGoPYAA
+				AAUAAAGBAAAAAAAFCAAAAAAAAAAAmAAAAAABLZLVAAAA
+				AAAAJlqAAAAFAAAApwAAAAAABQiYAAAAAAAACAAAAAAA
+				A9jA9wAAAAAAAXgmgAAABQAAAYsAAAAAAAUQmAAAAAAA
+				AAdoAAAAAAhoYOIAAAAAAAFpiYAAAAUAAAGLAAAAAAAF
+				GAAAAAAAAAAAmAAAAAAFfVk2AAAAAAAACQ2AAAAFAAAB
+				eQAAAAAABRiYAAAAAAAAB2gAAAAABm+qCQAAAAAAAcdP
+				gAAABQAAAXkAAAAAAAUgAAAAAAAAAACYAAAAAAc6umIA
+				AAAAAAAcXoAAAAUAAAFjAAAAAAAFIJgAAAAAAAAHaAAA
+				AAAIMDQxAAAAAAABeGGAAAAFAAABYwAAAAAABSgAAAAA
+				AAAAAJgAAAAAASZrAAAAAAAAAB1TgAAABQAAAWcAAAAA
+				AAUomAAAAAAAAAdoAAAAAAdpNCkAAAAAAAFpnoAAAAUA
+				AAFnAAAAAAAFMAAAAAAAAAAAmAAAAAAGXDGkAAAAAAAA
+				KvSAAAAFAAABbwAAAAAABTCYAAAAAAAAB2gAAAAAA8Kb
+				fAAAAAAAAaFQgAAABQAAAW8AAAAAAAU4AAAAAAAAAACY
+				AAAAAAdUIZcAAAAAAAAmfIAAAAUAAAFvAAAAAAAFOJgA
+				AAAAAAAHaAAAAAADtCQqAAAAAAABawGAAAAFAAABbwAA
+				AAAABUAAAAAAAAAAAJgAAAAABSCBlAAAAAAAABbpgAAA
+				BQAAADMAAAAAAAVAmAAAAAAAAAgAAAAAAAPiVasAAAAA
+				AAJVt4AAAAUAAADUAAAAAAAFSJgAAAAAAAAHaAAAAAAE
+				mEmLAAAAAAABs5aAAAAFAAAA1AAAAAAABVAAAAAAAAAA
+				AJgAAAAABcZ96wAAAAAAAEKNgAAABQAAALkAAAAAAAVQ
+				mAAAAAAAAAgAAAAAAAUVcmgAAAAAAAGFt4AAAAUAAACf
+				AAAAAAAFWJgAAAAAAAAHaAAAAAAFzUhLAAAAAAABh3iA
+				AAAFAAAAnwAAAAAABWAAAAAAAAAAAJgAAAAAAUMhIgAA
+				AAAAACx0gAAABQAAAFMAAAAAAAVgmAAAAAAAAAgAAAAA
+				AAP4PSEAAAAAAAGIF4AAAAUAAAFTAAAAAAAFaJgAAAAA
+				AAAHaAAAAAAFzs/DAAAAAAABvZWAAAAFAAABUwAAAAAA
+				BXAAAAAAAAAAAJgAAAAABHDCvgAAAAAAACcMgAAABQAA
+				AUsAAAAAAAVwmAAAAAAAAAdoAAAAAAO1jysAAAAAAAGB
+				tYAAAAUAAAFLAAAAAAAFeAAAAAAAAAAAmAAAAAAEcOnK
+				AAAAAAAAJFqAAAAFAAAAiwAAAAAABXiYAAAAAAAACAAA
+				AAAAA/6cZgAAAAAAAa0ggAAABQAAARsAAAAAAAWAmAAA
+				AAAAAAdoAAAAAAPaOR0AAAAAAAG0RoAAAAUAAAEbAAAA
+				AAAFiAAAAAAAAAAAmAAAAAAKiJpzAAAAAAAAKmCAAAAF
+				AAAAlwAAAAAABYiYAAAAAAAACAAAAAAABHZgkgAAAAAA
+				AYJ4gAAABQAAARMAAAAAAAWQmAAAAAAAAAdoAAAAAAPb
+				7WMAAAAAAAGAEoAAAAUAAAETAAAAAAAFmAAAAAAAAAAA
+				mAAAAAAKiMTTAAAAAAAAKJ6AAAAFAAABCwAAAAAABZiY
+				AAAAAAAAB2gAAAAAA91tdQAAAAAAAh5+gAAABQAAAQsA
+				AAAAAAWgAAAAAAAAAACYAAAAAAZxcVgAAAAAAABQvYAA
+				AAUAAAAXAAAAAAAFoJgAAAAAAAAAmAAAAAAGccIVAAAA
+				AAAAP8+AAAAFAAAAAwAAAAAABaEwAAAAAAAAAAgAAAAA
+				AJvwZAAAAAAAAAC3gAAABQAAAD8AAAAAAAWhOAAAAAAA
+				AAgAAAAAAAQiBNkAAAAAAARFL4AAAAUAAAATAAAAAAAF
+				qTgAAAAAAAAIAAAAAAAEJkoIAAAAAAAFS2GAAAAFAAAA
+				EwAAAAAABbE4AAAAAAAACAAAAAAABCuVaQAAAAAABOjy
+				gAAABQAAABMAAAAAAAW5OAAAAAAAAAgAAAAAAAQwflsA
+				AAAAAARZ9YAAAAUAAAATAAAAAAAFwTgAAAAAAAAIAAAA
+				AAAENNhQAAAAAAAEOImAAAAFAAAAGQAAAAAABck4AAAA
+				AAAACAAAAAAABDkQ2QAAAAAABPOrgAAABQAAABMAAAAA
+				AAXROAAAAAAAAAgAAAAAAAQ+BIQAAAAAAAUpaoAAAAUA
+				AAATAAAAAAAF2TgAAAAAAAAIAAAAAAAEQy3uAAAAAAAF
+				N3eAAAAFAAAAEwAAAAAABeE4AAAAAAAACAAAAAAABEhl
+				ZQAAAAAABBiCgAAABQAAABUAAAAAAAXpOAAAAAAAAAgA
+				AAAAAARMfecAAAAAAASgcYAAAAUAAAATAAAAAAAF8TgA
+				AAAAAAAIAAAAAAAEUR5YAAAAAAAFTbyAAAAFAAAAEwAA
+				AAAABfk4AAAAAAAACAAAAAAABFZsFAAAAAAABOMfgAAA
+				BQAAABMAAAAAAAYBOAAAAAAAAAgAAAAAAARbTzMAAAAA
+				AAUBToAAAAUAAAATAAAAAAAGCTgAAAAAAAAIAAAAAAAE
+				YFCBAAAAAAAENC6AAAAFAAAAUQAAAAAABhE4AAAAAAAA
+				CAAAAAAABGpV2wAAAAAABQdxgAAABQAAAB8AAAAAAAYZ
+				OAAAAAAAAAgAAAAAAARmRdwAAAAAAAEEsYAAAAUAAAAT
+				AAAAAAAGITgAAAAAAAAIAAAAAAAEZ0qNAAAAAAAA4eCA
+				AAAFAAAAEwAAAAAABik4AAAAAAAACAAAAAAABGgsbQAA
+				AAAAAMj9gAAABQAAACsAAAAAAAYxOAAAAAAAAAgAAAAA
+				AARo9WoAAAAAAAFgcYAAAAUAAAFDAAAAAAAGOTgAAAAA
+				AAAGyAAAAAAD34vzAAAAAAACg2CAAAAFAAABQwAAAAAA
+				BkAAAAAAAAAAATgAAAAACGnKawAAAAAAAJWfgAAABQAA
+				ADkAAAAAAAZBOAAAAAAAAAgAAAAAAAR34woAAAAAAALd
+				moAAAAUAAAArAAAAAAAGSTgAAAAAAAAIAAAAAAAEcTYD
+				AAAAAAADjA+AAAAFAAAAwgAAAAAABlE4AAAAAAAABsgA
+				AAAABYNwiAAAAAAAArjjgAAABQAAAMIAAAAAAAZYAAAA
+				AAAAAAE4AAAAAAPEPMwAAAAAAAByu4AAAAUAAABZAAAA
+				AAAGWTgAAAAAAAAIAAAAAAAE3cj3AAAAAAADRcqAAAAF
+				AAAARQAAAAAABmE4AAAAAAAACAAAAAAABJUvQQAAAAAA
+				AxpKgAAABQAAAF8AAAAAAAZpOAAAAAAAAAbIAAAAAAWG
+				KWsAAAAAAAOJYoAAAAUAAABfAAAAAAAGcAAAAAAAAAAB
+				OAAAAAAIMaySAAAAAAAA0F+AAAAFAAAAKQAAAAAABnE4
+				AAAAAAAACAAAAAAABH784QAAAAAAA8TlgAAABQAAAEkA
+				AAAAAAZ5OAAAAAAAAAgAAAAAAAUJhIUAAAAAAATZP4AA
+				AAUAAAA/AAAAAAAGgTgAAAAAAAAIAAAAAAAD0fNDAAAA
+				AAADHlCAAAAFAAAAEwAAAAAABok4AAAAAAAACAAAAAAA
+				BIcVDwAAAAAABKH8gAAABQAAABMAAAAAAAaROAAAAAAA
+				AAgAAAAAAASLtwsAAAAAAAXTIYAAAAUAAAATAAAAAAAG
+				mTgAAAAAAAAIAAAAAAAEkYosAAAAAAADpRWAAAAFAAAA
+				qwAAAAAABqE4AAAAAAAABsgAAAAABeFDgQAAAAAAAr5P
+				gAAABQAAAKsAAAAAAAaoAAAAAAAAAAE4AAAAAAPEr4cA
+				AAAAAABpqoAAAAUAAABPAAAAAAAGqTgAAAAAAAAIAAAA
+				AAAFEX4YAAAAAAAD9FCAAAAFAAAAEwAAAAAABrE4AAAA
+				AAAACAAAAAAABJtllgAAAAAAA7F1gAAABQAAABMAAAAA
+				AAa5OAAAAAAAAAgAAAAAAASfFwsAAAAAAAQ2WIAAAAUA
+				AAATAAAAAAAGwTgAAAAAAAAIAAAAAAAEo01jAAAAAAAE
+				Z6yAAAAFAAAAEwAAAAAABsk4AAAAAAAACAAAAAAABKe1
+				DwAAAAAABFO5gAAABQAAABMAAAAAAAbROAAAAAAAAAgA
+				AAAAAASsCMgAAAAAAAdwtIAAAAUAAAATAAAAAAAG2TgA
+				AAAAAAAIAAAAAAAEs3l8AAAAAAAI8QGAAAAFAAAAEwAA
+				AAAABuE4AAAAAAAACAAAAAAABLxqfQAAAAAACPY0gAAA
+				BQAAABMAAAAAAAbpOAAAAAAAAAgAAAAAAATFYLEAAAAA
+				AAkCioAAAAUAAAATAAAAAAAG8TgAAAAAAAAIAAAAAAAE
+				zmM7AAAAAAAI9AeAAAAFAAAAEwAAAAAABvk4AAAAAAAA
+				CAAAAAAABNdXQgAAAAAABnG1gAAABQAAABMAAAAAAAcB
+				OAAAAAAAAAgAAAAAAAThDsEAAAAAAAR3ZIAAAAUAAAAT
+				AAAAAAAHCTgAAAAAAAAIAAAAAAAFBYYlAAAAAAAD/mCA
+				AAAFAAABswAAAAAABxE4AAAAAAAABsgAAAAABYmyzQAA
+				AAAAAbSUgAAABQAAAbMAAAAAAAcYAAAAAAAAAAE4AAAA
+				AAPiD1MAAAAAAAA8uYAAAAUAAAC3AAAAAAAHGTgAAAAA
+				AAAIAAAAAAAFNj0lAAAAAAACHWWAAAAFAAACgAAAAAAA
+				ByE4AAAAAAAABsgAAAAABeQB0AAAAAAAAZ5agAAABQAA
+				AoAAAAAAAAcoAAAAAAAAAAE4AAAAAAdqnccAAAAAAABr
+				JoAAAAUAAABtAAAAAAAHKTgAAAAAAAAIAAAAAAAFLpl4
+				AAAAAAADCYSAAAAFAAAAswAAAAAABzE4AAAAAAAABsgA
+				AAAABeWgKgAAAAAAAyj6gAAABQAAALMAAAAAAAc4AAAA
+				AAAAAAE4AAAAAAdrCO0AAAAAAAC9/4AAAAUAAABXAAAA
+				AAAHOTgAAAAAAAAIAAAAAAAFKmbCAAAAAAAEMraAAAAF
+				AAAANwAAAAAAB0E4AAAAAAAACAAAAAAABRb4HwAAAAAA
+				BHYZgAAABQAAAKsAAAAAAAdJOAAAAAAAAAbIAAAAAAXo
+				ySQAAAAAAAP3QIAAAAUAAACrAAAAAAAHUAAAAAAAAAAB
+				OAAAAAAF7MBkAAAAAAAAzqCAAAAFAAAAOwAAAAAAB1E4
+				AAAAAAAABsgAAAAAA+SrYgAAAAAABGNDgAAABQAAADsA
+				AAAAAAdYAAAAAAAAAAE4AAAAAAKxYl0AAAAAAADY24AA
+				AAUAAAAxAAAAAAAHWTgAAAAAAAAIAAAAAAAFIKSZAAAA
+				AAAF56qAAAAFAAAAXQAAAAAAB2E4AAAAAAAACAAAAAAA
+				BXUsmQAAAAAAA3nmgAAABQAAANsAAAAAAAdpOAAAAAAA
+				AAbIAAAAAAPpDqUAAAAAAAPkl4AAAAUAAADbAAAAAAAH
+				cAAAAAAAAAABOAAAAAAEmf0hAAAAAAABCciAAAAFAAAA
+				NQAAAAAAB3E4AAAAAAAACAAAAAAABTGi/AAAAAAABJop
+				gAAABQAAAOgAAAAAAAd5OAAAAAAAAAbIAAAAAAPs8zwA
+				AAAAAAL6JoAAAAUAAADoAAAAAAAHgAAAAAAAAAABOAAA
+				AAACsjs4AAAAAAAAeXuAAAAFAAAARwAAAAAAB4E4AAAA
+				AAAACAAAAAAABX1jfwAAAAAABg0JgAAABQAAABkAAAAA
+				AAeJOAAAAAAAAAgAAAAAAAU4WooAAAAAAAUhJYAAAAUA
+				AAATAAAAAAAHkTgAAAAAAAAIAAAAAAAFPXuvAAAAAAAE
+				oI+AAAAFAAAAEwAAAAAAB5k4AAAAAAAACAAAAAAABUIc
+				PgAAAAAABaEcgAAABQAAABUAAAAAAAehOAAAAAAAAAgA
+				AAAAAAVHvVoAAAAAAAXndoAAAAUAAAAVAAAAAAAHqTgA
+				AAAAAAAIAAAAAAAFTaTQAAAAAAAC/aSAAAAFAAAAEwAA
+				AAAAB7E4AAAAAAAACAAAAAAABVCidAAAAAAABb0hgAAA
+				BQAAABMAAAAAAAe5OAAAAAAAAAgAAAAAAAVWX5UAAAAA
+				AAqiUYAAAAUAAAATAAAAAAAHwTgAAAAAAAAIAAAAAAAF
+				YQHmAAAAAAAI5SOAAAAFAAAAKwAAAAAAB8k4AAAAAAAA
+				BsgAAAAABZWNwQAAAAAABm+CgAAABQAAACsAAAAAAAfQ
+				AAAAAAAAAAE4AAAAAAXQjVgAAAAAAACY5YAAAAUAAAAX
+				AAAAAAAH0TgAAAAAAAAIAAAAAAAFcOkBAAAAAAAEQ5iA
+				AAAFAAAAYwAAAAAAB9k4AAAAAAAACAAAAAAABYvFAAAA
+				AAAAAzbAgAAABQAAAScAAAAAAAfhOAAAAAAAAAbIAAAA
+				AAPv7WIAAAAAAAPrAIAAAAUAAAEnAAAAAAAH6AAAAAAA
+				AAABOAAAAAAD89hiAAAAAAAAdNWAAAAFAAAArQAAAAAA
+				B+k4AAAAAAAACAAAAAAABcbAxQAAAAAAAzHKgAAABQAA
+				AWcAAAAAAAfxOAAAAAAAAAbIAAAAAAWb/UMAAAAAAALL
+				AIAAAAUAAAFnAAAAAAAH+AAAAAAAAAABOAAAAAAF0SY9
+				AAAAAAAAbpaAAAAFAAABKwAAAAAAB/k4AAAAAAAABsgA
+				AAAABZ7IQwAAAAAAAqFAgAAABQAAASsAAAAAAAgAAAAA
+				AAAAAAE4AAAAAAWhaYMAAAAAAACbBIAAAAUAAAAvAAAA
+				AAAIATgAAAAAAAAIAAAAAAAFjvvAAAAAAAAGkgGAAAAF
+				AAABBwAAAAAACAk4AAAAAAAABsgAAAAABaIEhwAAAAAA
+				AqbAgAAABQAAAQcAAAAAAAgQAAAAAAAAAAE4AAAAAApL
+				/xYAAAAAAAEVP4AAAAUAAAEPAAAAAAAIETgAAAAAAAAG
+				yAAAAAAKTRRVAAAAAAADR8uAAAAFAAABDwAAAAAACBgA
+				AAAAAAAAATgAAAAABaSrRwAAAAAAAHmBgAAABQAAAU8A
+				AAAAAAgZOAAAAAAAAAbIAAAAAApQXCAAAAAAAALYYYAA
+				AAUAAAFPAAAAAAAIIAAAAAAAAAABOAAAAAAFi2dhAAAA
+				AAAAWNqAAAAFAAAApQAAAAAACCE4AAAAAAAACAAAAAAA
+				BdH9vwAAAAAAA+dfgAAABQAAASQAAAAAAAgpOAAAAAAA
+				AAbIAAAAAApTNIEAAAAAAAKY+oAAAAUAAAEkAAAAAAAI
+				MAAAAAAAAAABOAAAAAAD9E03AAAAAAAAXMyAAAAFAAAA
+				9wAAAAAACDE4AAAAAAAABsgAAAAAClXNewAAAAAAAlMD
+				gAAABQAAAPcAAAAAAAg4AAAAAAAAAAE4AAAAAApYIH4A
+				AAAAAACaI4AAAAUAAABLAAAAAAAIOTgAAAAAAAAIAAAA
+				AAAFwM5qAAAAAAAEB0SAAAAFAAAAjwAAAAAACEE4AAAA
+				AAAACAAAAAAABdk/QgAAAAAAAuIHgAAABQAAANsAAAAA
+				AAhJOAAAAAAAAAbIAAAAAAWp3WAAAAAAAAOvxoAAAAUA
+				AADbAAAAAAAIUAAAAAAAAAABOAAAAAAKWLqhAAAAAAAB
+				AaWAAAAFAAAAbwAAAAAACFE4AAAAAAAACAAAAAAABdXl
+				HgAAAAAAA1okgAAABQAAAbMAAAAAAAhZOAAAAAAAAAbI
+				AAAAAAWtjSYAAAAAAAKhc4AAAAUAAAGzAAAAAAAIYAAA
+				AAAAAAABOAAAAAAKWbxGAAAAAAAAmX6AAAAFAAABnAAA
+				AAAACGE4AAAAAAAABsgAAAAABbAumQAAAAAAA2LJgAAA
+				BQAAAZwAAAAAAAhoAAAAAAAAAAE4AAAAAAgyfPEAAAAA
+				AABSvYAAAAUAAAErAAAAAAAIaTgAAAAAAAAGyAAAAAAF
+				s5FiAAAAAAADIICAAAAFAAABKwAAAAAACHAAAAAAAAAA
+				ATgAAAAAClpVxAAAAAAAAMnKgAAABQAAAE0AAAAAAAhx
+				OAAAAAAAAAgAAAAAAAXtx+IAAAAAAAQ264AAAAUAAABR
+				AAAAAAAIeTgAAAAAAAAIAAAAAAAF9tSnAAAAAAADkHWA
+				AAAFAAAAHwAAAAAACIE4AAAAAAAACAAAAAAABdwhSQAA
+				AAAABSI4gAAABQAAAFsAAAAAAAiJOAAAAAAAAAbIAAAA
+				AAa3+xIAAAAAAASrhoAAAAUAAABbAAAAAAAIkAAAAAAA
+				AAAAqAAAAAAEmwbpAAAAAAAATdCAAAAFAAAAIQAAAAAA
+				CJCoAAAAAAAAAOAAAAAAClsfjgAAAAAAAG32gAAABQAA
+				AAMAAAAAAAiRiAAAAAAAAAAgAAAAAAGBSfsAAAAAAAAO
+				1IAAAAUAAAA/AAAAAAAIkagAAAAAAAAIAAAAAAAF8f7N
+				AAAAAAAE1dqAAAAFAAAARwAAAAAACJmoAAAAAAAACAAA
+				AAAABf9VlAAAAAAABGL2gAAABQAAANcAAAAAAAihqAAA
+				AAAAAAZYAAAAAAa8ppgAAAAAAAM/UYAAAAUAAADXAAAA
+				AAAIqAAAAAAAAAABqAAAAAAHQVHwAAAAAAAA07qAAAAF
+				AAAANQAAAAAACKmoAAAAAAAACAAAAAAABfplHAAAAAAA
+				BPB4gAAABQAAADUAAAAAAAixqAAAAAAAAAgAAAAAAAYD
+				uIoAAAAAAAQiUoAAAAUAAABHAAAAAAAIuagAAAAAAAAI
+				AAAAAAAGB9rcAAAAAAAD4WKAAAAFAAAAkgAAAAAACMGo
+				AAAAAAAABlgAAAAABr/l6QAAAAAAA+n8gAAABQAAAJIA
+				AAAAAAjIAAAAAAAAAAGoAAAAAAdCJaoAAAAAAADbpYAA
+				AAUAAAAcAAAAAAAIyagAAAAAAAAAuAAAAAAIamAKAAAA
+				AAAAU76AAAAFAAAAAwAAAAAACMpgAAAAAAAAABAAAAAA
+				AX+JdgAAAAAAAAy8gAAABQAAAAMAAAAAAAjKcAAAAAAA
+				AAAQAAAAAAF/ljIAAAAAAAAGOYAAAAUAAABDAAAAAAAI
+				yoAAAAAAAAAIAAAAAAAGEHU2AAAAAAAEdJWAAAAFAAAA
+				ZQAAAAAACNKAAAAAAAAACAAAAAAABjUEcwAAAAAABBEW
+				gAAABQAAAIsAAAAAAAjagAAAAAAAAAWAAAAAAAbDz+UA
+				AAAAAAPdsoAAAAUAAACLAAAAAAAI4AAAAAAAAAACgAAA
+				AAAGC7w+AAAAAAABJOWAAAAFAAABlwAAAAAACOKAAAAA
+				AAAABYAAAAAABbax4gAAAAAAAbM5gAAABQAAAZcAAAAA
+				AAjoAAAAAAAAAAKAAAAAAAW4ZRsAAAAAAADTQIAAAAUA
+				AAAjAAAAAAAI6oAAAAAAAAAA8AAAAAAF0ZTTAAAAAAAA
+				VO2AAAAFAAAAXwAAAAAACOtwAAAAAAAACAAAAAAABjkV
+				iQAAAAAAAoJ2gAAABQAAARcAAAAAAAjzcAAAAAAAAASQ
+				AAAAAAYM4SMAAAAAAAF544AAAAUAAAEXAAAAAAAI+AAA
+				AAAAAAADcAAAAAAKYCa6AAAAAAABHbOAAAAFAAAAiwAA
+				AAAACPtwAAAAAAAACAAAAAAABkDP8wAAAAAAAp2ogAAA
+				BQAAAOsAAAAAAAkDcAAAAAAAAASQAAAAAAphRG0AAAAA
+				AAGIbIAAAAUAAADrAAAAAAAJCAAAAAAAAAADcAAAAAAK
+				YszZAAAAAAABKfyAAAAFAAAAlwAAAAAACQtwAAAAAAAA
+				CAAAAAAAB09OsAAAAAAAArJ5gAAABQAAAT8AAAAAAAkT
+				cAAAAAAAAASQAAAAAApj9tUAAAAAAAEpT4AAAAUAAAE/
+				AAAAAAAJGAAAAAAAAAADcAAAAAAKZSAkAAAAAAAA/MGA
+				AAAFAAAAfQAAAAAACRtwAAAAAAAACAAAAAAABlxjGgAA
+				AAAAAozDgAAABQAAANcAAAAAAAkjcAAAAAAAAASQAAAA
+				AApmHOUAAAAAAAGPDIAAAAUAAADXAAAAAAAJKAAAAAAA
+				AAADcAAAAAAKZ6vxAAAAAAABJSOAAAAFAAAAuAAAAAAA
+				CStwAAAAAAAABJAAAAAACmjRFAAAAAAAAa6NgAAABQAA
+				ALgAAAAAAAkwAAAAAAAAAANwAAAAAApqf6EAAAAAAAEk
+				zoAAAAUAAADzAAAAAAAJM3AAAAAAAAAEkAAAAAAKa6Rv
+				AAAAAAABaqGAAAAFAAAA8wAAAAAACTgAAAAAAAAAA3AA
+				AAAACm0PEAAAAAAAAQ6agAAABQAAAKsAAAAAAAk7cAAA
+				AAAAAAgAAAAAAAbxhVgAAAAAAAIiCoAAAAUAAAEvAAAA
+				AAAJQ3AAAAAAAAAEkAAAAAAKbh2qAAAAAAABkcCAAAAF
+				AAABLwAAAAAACUgAAAAAAAAAA3AAAAAACm+vagAAAAAA
+				ASjxgAAABQAAAWMAAAAAAAlLcAAAAAAAAASQAAAAAAZI
+				tMoAAAAAAAFYooAAAAUAAAFjAAAAAAAJUAAAAAAAAAAD
+				cAAAAAAKcNhbAAAAAAABB3iAAAAFAAABowAAAAAACVNw
+				AAAAAAAABJAAAAAABkoNbAAAAAAAASakgAAABQAAAaMA
+				AAAAAAlYAAAAAAAAAANwAAAAAAZLNBAAAAAAAAE0roAA
+				AAUAAABnAAAAAAAJW3AAAAAAAAAIAAAAAAAGx/sSAAAA
+				AAAENUuAAAAFAAAAGQAAAAAACWNwAAAAAAAACAAAAAAA
+				BmEM6QAAAAAABRk1gAAABQAAABkAAAAAAAlrcAAAAAAA
+				AAgAAAAAAAZmJh4AAAAAAAVOYAAAAAAAAAAAAAAAAAAJ
+				c3AAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAACAAAAFAAAA
+				FwAAAAAACXOAAAAAAAAACAAAAAAABmt0fgAAAAAABDWL
+				gAAABQAAAB8AAAAAAAl7gAAAAAAAAAgAAAAAAAZ7M8sA
+				AAAAAAVVVYAAAAUAAAAVAAAAAAAJg4AAAAAAAAAIAAAA
+				AAAGchn+AAAAAAAFUaiAAAAFAAAAEwAAAAAACYuAAAAA
+				AAAACAAAAAAABndrpgAAAAAAA8glgAAABQAAACUAAAAA
+				AAmTgAAAAAAAAAgAAAAAAAaKGSAAAAAAAAVHMoAAAAUA
+				AAAdAAAAAAAJm4AAAAAAAAAIAAAAAAAGgIkgAAAAAAAE
+				1iSAAAAFAAAAFQAAAAAACaOAAAAAAAAACAAAAAAABoVf
+				RAAAAAAABLncgAAABQAAAD8AAAAAAAmrgAAAAAAAAASA
+				AAAAAAZMaL4AAAAAAAJpUYAAAAUAAAA/AAAAAAAJsAAA
+				AAAAAAADgAAAAAAGTtIPAAAAAAACPAaAAAAFAAAAIwAA
+				AAAACbOAAAAAAAAACAAAAAAABpmalgAAAAAABSf+gAAA
+				BQAAABcAAAAAAAm7gAAAAAAAAAgAAAAAAAaUAR4AAAAA
+				AAWZeIAAAAUAAAAfAAAAAAAJw4AAAAAAAAAIAAAAAAAG
+				qY6WAAAAAAAFKHSAAAAFAAAAFQAAAAAACcuAAAAAAAAA
+				CAAAAAAABp7ClAAAAAAABamjgAAABQAAABcAAAAAAAnT
+				gAAAAAAAAAgAAAAAAAakbDcAAAAAAAUiX4AAAAUAAAAd
+				AAAAAAAJ24AAAAAAAAAIAAAAAAAGs1GiAAAAAAAEqXCA
+				AAAFAAAAEwAAAAAACeOAAAAAAAAACAAAAAAABq63CgAA
+				AAAABJqYgAAABQAAAF8AAAAAAAnrgAAAAAAAAAgAAAAA
+				AAc62NUAAAAAAANJlYAAAAUAAAEXAAAAAAAJ84AAAAAA
+				AAAEgAAAAAAGUQ4VAAAAAAACZBqAAAAFAAABFwAAAAAA
+				CfgAAAAAAAAAA4AAAAAABlNyLwAAAAAAAbVBgAAABQAA
+				ABMAAAAAAAn7gAAAAAAAAAgAAAAAAAbMMF0AAAAAAAQc
+				GYAAAAUAAAATAAAAAAAKA4AAAAAAAAAIAAAAAAAG0Ex2
+				AAAAAAAEfPCAAAAFAAAAEwAAAAAACguAAAAAAAAACAAA
+				AAAABtTJZgAAAAAABEdAgAAABQAAABMAAAAAAAoTgAAA
+				AAAAAAgAAAAAAAbZEKYAAAAAAAR5j4AAAAUAAAAXAAAA
+				AAAKG4AAAAAAAAAIAAAAAAAG3Yo1AAAAAAADznCAAAAF
+				AAAAEwAAAAAACiOAAAAAAAAACAAAAAAABli01gAAAAAA
+				AyIqgAAABQAAABMAAAAAAAorgAAAAAAAAAgAAAAAAAbh
+				WKUAAAAAAAM6P4AAAAUAAAATAAAAAAAKM4AAAAAAAAAI
+				AAAAAAAG5JLkAAAAAAADO3+AAAAFAAAAEwAAAAAACjuA
+				AAAAAAAACAAAAAAABufOYwAAAAAAA18ugAAABQAAABMA
+				AAAAAApDgAAAAAAAAAgAAAAAAAbrLZEAAAAAAAMcvIAA
+				AAUAAAATAAAAAAAKS4AAAAAAAAAIAAAAAAAG7kpNAAAA
+				AAADOwuAAAAFAAAAEwAAAAAAClOAAAAAAAAACAAAAAAA
+				BvOnYgAAAAAAAzr7gAAABQAAABMAAAAAAApbgAAAAAAA
+				AAgAAAAAAAb24l0AAAAAAANqv4AAAAUAAAATAAAAAAAK
+				Y4AAAAAAAAAIAAAAAAAG+k0cAAAAAAADutyAAAAFAAAA
+				EwAAAAAACmuAAAAAAAAACAAAAAAABv4H+AAAAAAAA6B0
+				gAAABQAAABMAAAAAAApzgAAAAAAAAAgAAAAAAAcBqGwA
+				AAAAAAOwDoAAAAUAAAATAAAAAAAKe4AAAAAAAAAIAAAA
+				AAAHBVh6AAAAAAAD4gqAAAAFAAAAEwAAAAAACoOAAAAA
+				AAAACAAAAAAABwk6hAAAAAAAA5kpgAAABQAAABMAAAAA
+				AAqLgAAAAAAAAAgAAAAAAAcM060AAAAAAAMnmYAAAAUA
+				AAATAAAAAAAKk4AAAAAAAAAIAAAAAAAHD/tGAAAAAAAD
+				plqAAAAFAAAAEwAAAAAACpuAAAAAAAAACAAAAAAABxOh
+				oAAAAAAABFzrgAAABQAAABMAAAAAAAqjgAAAAAAAAAgA
+				AAAAAAcX/osAAAAAAASO3IAAAAUAAAATAAAAAAAKq4AA
+				AAAAAAAIAAAAAAAHHI1nAAAAAAAEozKAAAAFAAAAEwAA
+				AAAACrOAAAAAAAAACAAAAAAAByEwmQAAAAAABDARgAAA
+				BQAAABMAAAAAAAq7gAAAAAAAAAgAAAAAAAcoe7gAAAAA
+				AARebYAAAAUAAAAPAAAAAAAKw4AAAAAAAAAGKAAAAAAH
+				JWCqAAAAAAADGw4AAAAAAAAAAAAAAAAACsmoAAAAAAAA
+				A0AAAAAAAAAAAAAAAAAAAAAAgAAABQAAAEMAAAAAAArM
+				6AAAAAAAAAgAAAAAAAdLxh8AAAAAAAOIkYAAAAUAAAAT
+				AAAAAAAK1OgAAAAAAAAIAAAAAAAHL4zYAAAAAAAGb6OA
+				AAAFAAAAEwAAAAAACtzoAAAAAAAACAAAAAAABzX8ewAA
+				AAAAAoV0gAAABQAAABsAAAAAAArk6AAAAAAAAAgAAAAA
+				AAdHngUAAAAAAAQoGoAAAAUAAAAXAAAAAAAK7OgAAAAA
+				AAAIAAAAAAAHQxHwAAAAAAAEjBWAAAAFAAAAFQAAAAAA
+				CvToAAAAAAAACAAAAAAABz4iagAAAAAAAy+GgAAABQAA
+				AYcAAAAAAAr86AAAAAAAAAMYAAAAAAZVJ3AAAAAAAAEU
+				hYAAAAUAAAGHAAAAAAALAAAAAAAAAAAE6AAAAAAGVjv1
+				AAAAAAABkZqAAAAFAAABnAAAAAAACwToAAAAAAAAAxgA
+				AAAACFJWDQAAAAAAAR0qgAAABQAAAZwAAAAAAAsIAAAA
+				AAAAAAToAAAAAAhTczcAAAAAAAG0AIAAAAUAAAGLAAAA
+				AAALDOgAAAAAAAADGAAAAAAIVSc3AAAAAAAA9rmAAAAF
+				AAABiwAAAAAACxAAAAAAAAAABOgAAAAACFYd8AAAAAAA
+				AXXBgAAABQAAAIsAAAAAAAsU6AAAAAAAAAgAAAAAAAgf
+				NSEAAAAAAAJLi4AAAAUAAADzAAAAAAALHOgAAAAAAAAD
+				GAAAAAAIV5OxAAAAAAABM1uAAAAFAAAA8wAAAAAACyAA
+				AAAAAAAABOgAAAAACFjHDAAAAAAAAX/7gAAABQAAAJMA
+				AAAAAAsk6AAAAAAAAAgAAAAAAAlUs7gAAAAAAAL+coAA
+				AAUAAAATAAAAAAALLOgAAAAAAAAIAAAAAAAHVFNgAAAA
+				AAAGCSyAAAAFAAAAEwAAAAAACzToAAAAAAAACAAAAAAA
+				B1pcjAAAAAAABlgxgAAABQAAABMAAAAAAAs86AAAAAAA
+				AAgAAAAAAAdgtL0AAAAAAALo0oAAAAUAAACnAAAAAAAL
+				ROgAAAAAAAADGAAAAAAIWkcHAAAAAAABLOKAAAAFAAAA
+				pwAAAAAAC0gAAAAAAAAABOgAAAAACFtz6QAAAAAAAZ8u
+				gAAABQAAAEMAAAAAAAtM6AAAAAAAAAgAAAAAAAdmXwUA
+				AAAAAALVJIAAAAUAAABVAAAAAAALVOgAAAAAAAAIAAAA
+				AAAIJy1ZAAAAAAAC/06AAAAFAAAAIQAAAAAAC1zoAAAA
+				AAAACAAAAAAAB2vfXAAAAAAABIYhgAAABQAAACUAAAAA
+				AAtk6AAAAAAAAAgAAAAAAAdwZX0AAAAAAATzyYAAAAUA
+				AAATAAAAAAALbOgAAAAAAAAIAAAAAAAHdVlGAAAAAAAF
+				SQWAAAAFAAAAEwAAAAAAC3ToAAAAAAAACAAAAAAAB3qi
+				SwAAAAAAAX90gAAABQAAABkAAAAAAAt86AAAAAAAAAgA
+				AAAAAAd8Ib8AAAAAAARzZYAAAAUAAAA/AAAAAAALhOgA
+				AAAAAAADGAAAAAAIXRMXAAAAAAABNbyAAAAFAAAAPwAA
+				AAAAC4gAAAAAAAAABOgAAAAACF5I0wAAAAAAAuZAgAAA
+				BQAAABMAAAAAAAuM6AAAAAAAAAgAAAAAAAeEq+AAAAAA
+				AAM3KIAAAAUAAAATAAAAAAALlOgAAAAAAAAIAAAAAAAH
+				h+MIAAAAAAACCHGAAAAFAAAAEwAAAAAAC5zoAAAAAAAA
+				CAAAAAAAB4nreQAAAAAABDtdgAAABQAAABMAAAAAAAuk
+				6AAAAAAAAAgAAAAAAAeOJtYAAAAAAAM6pIAAAAUAAAAT
+				AAAAAAALrOgAAAAAAAAIAAAAAAAHkWF6AAAAAAAEilaA
+				AAAFAAAAEwAAAAAAC7ToAAAAAAAACAAAAAAAB5Xr0AAA
+				AAAABOlegAAABQAAABMAAAAAAAu86AAAAAAAAAgAAAAA
+				AAea1S4AAAAAAAZ0PoAAAAUAAAATAAAAAAALxOgAAAAA
+				AAAIAAAAAAAHoUlsAAAAAAAFyfSAAAAFAAAAEwAAAAAA
+				C8zoAAAAAAAACAAAAAAAB6cTYAAAAAAABrQ9gAAABQAA
+				ABMAAAAAAAvU6AAAAAAAAAgAAAAAAAetx50AAAAAAAcn
+				4oAAAAUAAAATAAAAAAAL3OgAAAAAAAAIAAAAAAAHtO9/
+				AAAAAAAHXLmAAAAFAAAAEwAAAAAAC+ToAAAAAAAACAAA
+				AAAAB7xMOAAAAAAABgO9gAAABQAAABMAAAAAAAvs6AAA
+				AAAAAAgAAAAAAAfCT/UAAAAAAAV+JoAAAAUAAAATAAAA
+				AAAL9OgAAAAAAAAIAAAAAAAHx84bAAAAAAAEIGWAAAAF
+				AAAAEwAAAAAAC/zoAAAAAAAACAAAAAAAB8vugAAAAAAA
+				BkjxgAAABQAAABMAAAAAAAwE6AAAAAAAAAgAAAAAAAfS
+				N3EAAAAAAAZmGIAAAAUAAAATAAAAAAAMDOgAAAAAAAAI
+				AAAAAAAH2J2JAAAAAAAGHyCAAAAFAAAAEwAAAAAADBTo
+				AAAAAAAACAAAAAAAB968qQAAAAAABkrkgAAABQAAABMA
+				AAAAAAwc6AAAAAAAAAgAAAAAAAflB40AAAAAAAeHuoAA
+				AAUAAAATAAAAAAAMJOgAAAAAAAAIAAAAAAAH7I9HAAAA
+				AAAHaWCAAAAFAAAAEwAAAAAADCzoAAAAAAAACAAAAAAA
+				B/P4pwAAAAAAB0p5gAAABQAAABMAAAAAAAw06AAAAAAA
+				AAgAAAAAAAf7QyAAAAAAAAcHHoAAAAUAAAATAAAAAAAM
+				POgAAAAAAAAIAAAAAAAIAko+AAAAAAAGgPWAAAAFAAAA
+				EwAAAAAADEToAAAAAAAACAAAAAAACAjLMwAAAAAABXOx
+				gAAABQAAABMAAAAAAAxM6AAAAAAAAAgAAAAAAAgOPuQA
+				AAAAAAO70YAAAAUAAAATAAAAAAAMVOgAAAAAAAAIAAAA
+				AAAIEfq1AAAAAAANOmyAAAAFAAAAEwAAAAAADFzoAAAA
+				AAAACAAAAAAACCGArAAAAAAABaytgAAABQAAABMAAAAA
+				AAxk6AAAAAAAAAgAAAAAAAgqLKcAAAAAAAYHioAAAAUA
+				AAATAAAAAAAMbOgAAAAAAAAIAAAAAAAIMtCpAAAAAAAC
+				N2CAAAAFAAAAEwAAAAAADHToAAAAAAAACAAAAAAACDUI
+				CQAAAAAABNpbgAAABQAAABMAAAAAAAx86AAAAAAAAAgA
+				AAAAAAg54mQAAAAAAAXbUYAAAAUAAAATAAAAAAAMhOgA
+				AAAAAAAIAAAAAAAIP721AAAAAAAEORuAAAAFAAAAEwAA
+				AAAADIzoAAAAAAAACAAAAAAACEgG4AAAAAAAAvQqgAAA
+				BQAAABMAAAAAAAyU6AAAAAAAAAgAAAAAAAhK+woAAAAA
+				AAGqDoAAAAUAAAATAAAAAAAMnOgAAAAAAAAIAAAAAAAG
+				Dww+AAAAAAABRhGAAAAFAAAAEwAAAAAADKToAAAAAAAA
+				CAAAAAAACEylGAAAAAAAAPmwgAAABQAAABMAAAAAAAys
+				6AAAAAAAAAgAAAAAAAhNnsgAAAAAAAEyDoAAAAUAAAAT
+				AAAAAAAMtOgAAAAAAAAIAAAAAAAITtDWAAAAAAABK0yA
+				AAAFAAAAEwAAAAAADLzoAAAAAAAACAAAAAAACE/8IgAA
+				AAAAAMyTgAAABQAAABMAAAAAAAzE6AAAAAAAAAgAAAAA
+				AAhQyLUAAAAAAAGNWIAAAAUAAAATAAAAAAAMzOgAAAAA
+				AAAIAAAAAAAIQ/bQAAAAAAABwiaAAAAFAAAAEwAAAAAA
+				DNToAAAAAAAACAAAAAAACEW49gAAAAAAAW7RgAAABQAA
+				ABMAAAAAAAzc6AAAAAAAAAfoAAAAAAhiVg0AAAAAAAKF
+				PgAAAAAAAAAAAAAAAAAM5NAAAAAAAAAB4AAAAAAAAAAA
+				AAAAAAAAAACAAAAFAAAALQAAAAAADOawAAAAAAAACAAA
+				AAAACIsvCwAAAAAAA/w3gAAABQAAAGwAAAAAAAzusAAA
+				AAAAAAFQAAAAAAW5OFsAAAAAAACgtYAAAAUAAABsAAAA
+				AAAM8AAAAAAAAAAGsAAAAAAJOTCXAAAAAAAD/82AAAAF
+				AAAAEwAAAAAADPawAAAAAAAACAAAAAAACGTbSwAAAAAA
+				A4WXgAAABQAAAB0AAAAAAAz+sAAAAAAAAAgAAAAAAAh6
+				jLEAAAAAAAQk/oAAAAUAAAATAAAAAAANBrAAAAAAAAAI
+				AAAAAAAIasVnAAAAAAAFDdGAAAAFAAAAEwAAAAAADQ6w
+				AAAAAAAACAAAAAAACG/TOAAAAAAABQOpgAAABQAAABMA
+				AAAAAA0WsAAAAAAAAAgAAAAAAAh01uEAAAAAAARd+oAA
+				AAUAAAATAAAAAAANHrAAAAAAAAAIAAAAAAAIeTTbAAAA
+				AAABV9aAAAAFAAAAFQAAAAAADSawAAAAAAAACAAAAAAA
+				CIIENAAAAAAABEmZgAAABQAAABMAAAAAAA0usAAAAAAA
+				AAgAAAAAAAh+sa8AAAAAAANShYAAAAUAAAAVAAAAAAAN
+				NrAAAAAAAAAIAAAAAAAIhk3NAAAAAAAE4T6AAAAFAAAA
+				GwAAAAAADT6wAAAAAAAACAAAAAAACKc7hQAAAAAABAWn
+				gAAABQAAABcAAAAAAA1GsAAAAAAAAAgAAAAAAAib0YIA
+				AAAAAAQUPoAAAAUAAAATAAAAAAANTrAAAAAAAAAIAAAA
+				AAAIjytCAAAAAAAGKoWAAAAFAAAAEwAAAAAADVawAAAA
+				AAAACAAAAAAACJVVxwAAAAAABnu7gAAABQAAABMAAAAA
+				AA1esAAAAAAAAAgAAAAAAAif5cAAAAAAAAdVxYAAAAUA
+				AAATAAAAAAANZrAAAAAAAAAIAAAAAAAIq0EsAAAAAAAG
+				xmuAAAAFAAAAEwAAAAAADW6wAAAAAAAACAAAAAAACLIH
+				lwAAAAAAB0TrgAAABQAAABMAAAAAAA12sAAAAAAAAAgA
+				AAAAAAi5TIIAAAAAAAdQw4AAAAUAAAATAAAAAAANfrAA
+				AAAAAAAIAAAAAAAIxTIQAAAAAAAHcxaAAAAFAAAAEwAA
+				AAAADYawAAAAAAAACAAAAAAACMylJgAAAAAAB3GtgAAA
+				BQAAABMAAAAAAA2OsAAAAAAAAAgAAAAAAAjUFtMAAAAA
+				AAcOu4AAAAUAAAATAAAAAAANlrAAAAAAAAAIAAAAAAAI
+				2yWOAAAAAAAM4IaAAAAFAAAAEwAAAAAADZ6wAAAAAAAA
+				CAAAAAAACOgGFAAAAAAABcLdgAAABQAAABMAAAAAAA2m
+				sAAAAAAAAAgAAAAAAAjtyPEAAAAAAASG0YAAAAUAAAAT
+				AAAAAAANrrAAAAAAAAAIAAAAAAAI8k/CAAAAAAADxjuA
+				AAAFAAAAEwAAAAAADbawAAAAAAAACAAAAAAACPYV/QAA
+				AAAABX+rgAAABQAAABMAAAAAAA2+sAAAAAAAAAgAAAAA
+				AAj7lagAAAAAAAObp4AAAAUAAAATAAAAAAANxrAAAAAA
+				AAAIAAAAAAAI/zFPAAAAAAAB7IKAAAAFAAAAEwAAAAAA
+				Dc6wAAAAAAAACAAAAAAACQEd0QAAAAAAAacBgAAABQAA
+				ABMAAAAAAA3WsAAAAAAAAAgAAAAAAAkCxNIAAAAAAAHN
+				WYAAAAUAAAATAAAAAAAN3rAAAAAAAAAH2AAAAAAJCC+V
+				AAAAAAACL8IAAAAAAAAAAAAAAAAADeaIAAAAAAAAAXgA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA3oAAAA
+				AAAAAABoAAAAAAAAAAAAAAAAAAAAAIAAAAUAAAARAAAA
+				AAAN6GgAAAAAAAAIAAAAAAAJBJIrAAAAAAADnWqAAAAF
+				AAAAEQAAAAAADfBoAAAAAAAACAAAAAAACQpfVwAAAAAA
+				ArEIgAAABQAAABEAAAAAAA34aAAAAAAAAAgAAAAAAAkN
+				EF8AAAAAAAOWMYAAAAUAAAARAAAAAAAOAGgAAAAAAAAI
+				AAAAAAAJEKaQAAAAAAADdv6AAAAFAAAAEQAAAAAADgho
+				AAAAAAAACAAAAAAACRQdjgAAAAAAA7GbgAAABQAAABEA
+				AAAAAA4QaAAAAAAAAAgAAAAAAAkXzykAAAAAAAOhlYAA
+				AAUAAAARAAAAAAAOGGgAAAAAAAAIAAAAAAAJG3C+AAAA
+				AAADmaaAAAAFAAAAEQAAAAAADiBoAAAAAAAACAAAAAAA
+				CR8KZAAAAAAAA+VBgAAABQAAABEAAAAAAA4oaAAAAAAA
+				AAgAAAAAAAki76UAAAAAAAMHC4AAAAUAAAARAAAAAAAO
+				MGgAAAAAAAAIAAAAAAAJJfawAAAAAAAEIyGAAAAFAAAA
+				EQAAAAAADjhoAAAAAAAACAAAAAAACSoZ0QAAAAAABNkv
+				gAAABQAAABEAAAAAAA5AaAAAAAAAAAgAAAAAAAku8wAA
+				AAAAAALMToAAAAUAAAARAAAAAAAOSGgAAAAAAAAIAAAA
+				AAABJc0LAAAAAAAAnfWAAAAFAAAAEQAAAAAADlBoAAAA
+				AAAACAAAAAAACEcnxwAAAAAAANbrgAAABQAAABUAAAAA
+				AA5YaAAAAAAAAAgAAAAAAAk3MaIAAAAAAAH+9YAAAAUA
+				AAATAAAAAAAOYGgAAAAAAAAIAAAAAAAJMb9OAAAAAAAF
+				clSAAAAFAAAAEwAAAAAADmhoAAAAAAAACAAAAAAACUkw
+				lwAAAAAABjDIgAAABQAAABMAAAAAAA5waAAAAAAAAAgA
+				AAAAAAlPYV8AAAAAAAVSWYAAAAUAAAATAAAAAAAOeGgA
+				AAAAAAAIAAAAAAAIwJ1FAAAAAAAB5juAAAAFAAAAXwAA
+				AAAADoBoAAAAAAAACAAAAAAACMKDgAAAAAAAAqAZgAAA
+				BQAAAYcAAAAAAA6IaAAAAAAAAAeYAAAAAAk9MGQAAAAA
+				AAMU9IAAAAUAAAGHAAAAAAAOkAAAAAAAAAAAaAAAAAAD
+				+BoaAAAAAAAAIkKAAAAFAAABDwAAAAAADpBoAAAAAAAA
+				CAAAAAAAA/SrYgAAAAAAA264gAAABQAAAS8AAAAAAA6Y
+				aAAAAAAAAAgAAAAAAAPVEZMAAAAAAANFwoAAAAUAAABz
+				AAAAAAAOoGgAAAAAAAAIAAAAAAAJ49qTAAAAAAAEkcqA
+				AAAFAAAAEwAAAAAADqhoAAAAAAAACAAAAAAACVeyKgAA
+				AAAABP4XgAAABQAAABMAAAAAAA6waAAAAAAAAAgAAAAA
+				AAlcsEEAAAAAAATzJYAAAAUAAAATAAAAAAAOuGgAAAAA
+				AAAIAAAAAAAJYaNmAAAAAAAEKtGAAAAFAAAAFQAAAAAA
+				DsBoAAAAAAAACAAAAAAACWn/lAAAAAAABEV3gAAABQAA
+				ABMAAAAAAA7IaAAAAAAAAAgAAAAAAAllzjcAAAAAAAQx
+				XYAAAAUAAAATAAAAAAAO0GgAAAAAAAAIAAAAAAAJbkUL
+				AAAAAAAEOVSAAAAFAAAAEwAAAAAADthoAAAAAAAACAAA
+				AAAACXJ+XwAAAAAABFuxgAAABQAAABMAAAAAAA7gaAAA
+				AAAAAAgAAAAAAAl22hAAAAAAAAR+Q4AAAAUAAAAXAAAA
+				AAAO6GgAAAAAAAAIAAAAAAAJgdBwAAAAAAAD5BmAAAAF
+				AAAAEwAAAAAADvBoAAAAAAAACAAAAAAACXtYUwAAAAAA
+				A0E5gAAABQAAABMAAAAAAA74aAAAAAAAAAgAAAAAAAl+
+				mYwAAAAAAAM25IAAAAUAAAATAAAAAAAPAGgAAAAAAAAI
+				AAAAAAAJhbSJAAAAAAADRMiAAAAFAAAAEwAAAAAADwho
+				AAAAAAAACAAAAAAACYj5UQAAAAAAA1UFgAAABQAAABMA
+				AAAAAA8QaAAAAAAAAAgAAAAAAAmMTlYAAAAAAAMpAIAA
+				AAUAAAATAAAAAAAPGGgAAAAAAAAIAAAAAAAJj3dWAAAA
+				AAADJv+AAAAFAAAAEwAAAAAADyBoAAAAAAAACAAAAAAA
+				CZKeVQAAAAAAA2OWgAAABQAAABMAAAAAAA8oaAAAAAAA
+				AAgAAAAAAAmWAesAAAAAAAMxF4AAAAUAAAATAAAAAAAP
+				MGgAAAAAAAAIAAAAAAAJmTMCAAAAAAADyTOAAAAFAAAA
+				EwAAAAAADzhoAAAAAAAACAAAAAAACZz8NQAAAAAAA61d
+				gAAABQAAABMAAAAAAA9AaAAAAAAAAAgAAAAAAAmgqZIA
+				AAAAAAOkkIAAAAUAAAATAAAAAAAPSGgAAAAAAAAIAAAA
+				AAAJpE4iAAAAAAAD9nqAAAAFAAAAEwAAAAAAD1BoAAAA
+				AAAACAAAAAAACahEnAAAAAAAA4dTgAAABQAAABMAAAAA
+				AA9YaAAAAAAAAAgAAAAAAAmry+8AAAAAAANLC4AAAAUA
+				AAATAAAAAAAPYGgAAAAAAAAIAAAAAAAJrxb6AAAAAAAD
+				T0uAAAAFAAAAEwAAAAAAD2hoAAAAAAAACAAAAAAACbJm
+				RQAAAAAABGKTgAAABQAAABMAAAAAAA9waAAAAAAAAAgA
+				AAAAAAm2yNgAAAAAAAR6v4AAAAUAAAATAAAAAAAPeGgA
+				AAAAAAAIAAAAAAAJu0OXAAAAAAAE46aAAAAFAAAAEwAA
+				AAAAD4BoAAAAAAAACAAAAAAACcAnPQAAAAAABF2ggAAA
+				BQAAABMAAAAAAA+IaAAAAAAAAAgAAAAAAAnfwy8AAAAA
+				AAQXZIAAAAUAAAARAAAAAAAPkGgAAAAAAAAHeAAAAAAJ
+				2/TdAAAAAAADzlIAAAAAAAAAAAAAAAAAD5fgAAAAAAAA
+				ACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+Y
+				AAAAAAAAAAIgAAAAAAAAAAAAAAAAAAAAAIAAAAUAAABP
+				AAAAAAAPmiAAAAAAAAAIAAAAAAAJ8ZOnAAAAAAAD/QKA
+				AAAFAAAAqwAAAAAAD6IgAAAAAAAABeAAAAAACUBFWAAA
+				AAAABG2RgAAABQAAAKsAAAAAAA+oAAAAAAAAAAIgAAAA
+				AAlEsukAAAAAAAGFgYAAAAUAAABPAAAAAAAPqiAAAAAA
+				AAAIAAAAAAAKNZCpAAAAAAAGbm2AAAAFAAAANwAAAAAA
+				D7IgAAAAAAAACAAAAAAACeucDAAAAAAABfebgAAABQAA
+				AKMAAAAAAA+6IAAAAAAAAAXgAAAAAAlGOGoAAAAAAALJ
+				rYAAAAUAAACjAAAAAAAPwAAAAAAAAAACIAAAAAAIYS8T
+				AAAAAAABCDeAAAAFAAAAXwAAAAAAD8IgAAAAAAAACAAA
+				AAAAAqk8DQAAAAAAA/uhgAAABQAAAFgAAAAAAA/KIAAA
+				AAAAAAXgAAAAAAo7/xYAAAAAAAh6TQAAAAGAAABYAAAA
+				AAAP0AAAAAAAAAACIAAAAAAKRHljAAAAAAAEQAAAAAAB
+				gAAAEwAAAAAAD9IgAAAAAAAABeAAAAAACiWQqQAAAAAA
+				C8AAAAAAAYAAABMAAAAAAA/YAAAAAAAAAAIgAAAAAAox
+				UKkAAAAAAARAAIAAAAUAAABBAAAAAAAP2iAAAAAAAAAI
+				AAAAAAACpXkUAAAAAAADwvmAAAAFAAAA8wAAAAAAD+Ig
+				AAAAAAAABeAAAAAACki5YwAAAAAAArDngAAABQAAAPMA
+				AAAAAA/oAAAAAAAAAAIgAAAAAApx39MAAAAAAAFbC4AA
+				AAUAAADtAAAAAAAP6iAAAAAAAAAIAAAAAAACrTeuAAAA
+				AAADcMyAAAAFAAAAiQAAAAAAD/IgAAAAAAAACAAAAAAA
+				A/nFOAAAAAAABMgAgAAABQAAAH8AAAAAAA/6IAAAAAAA
+				AAXgAAAAAApzOt4AAAAAAAM0D4AAAAUAAAB/AAAAAAAQ
+				AAAAAAAAAAACIAAAAAAKdm7tAAAAAAABFguAAAAFAAAA
+				VQAAAAAAEAIgAAAAAAAACAAAAAAAA1petwAAAAAABCOH
+				gAAABQAAAGkAAAAAABAKIAAAAAAAAAgAAAAAAAR6wKQA
+				AAAAAAQqLIAAAAUAAABzAAAAAAAQEiAAAAAAAAAIAAAA
+				AAAFG244AAAAAAAEvBGAAAAFAAAAZwAAAAAAEBogAAAA
+				AAAABeAAAAAACneE+AAAAAAAA1kPgAAABQAAAGcAAAAA
+				ABAgAAAAAAAAAAIgAAAAAAp63gcAAAAAAAPozYAAAAUA
+				AAAVAAAAAAAQIiAAAAAAAAAIAAAAAAAKiSNnAAAAAAAO
+				BIKAAAAFAAAAFwAAAAAAECogAAAAAAAACAAAAAAACpcn
+				6QAAAAAABXrFgAAABQAAAB0AAAAAABAyIAAAAAAAAAgA
+				AAAAAAqcoq4AAAAAAASIB4AAAAUAAAAVAAAAAAAQOiAA
+				AAAAAAAIAAAAAAAKoSq1AAAAAAAEhmKAAAAFAAAAHQAA
+				AAAAEEIgAAAAAAAACAAAAAAACqWxFwAAAAAAA+fggAAA
+				BQAAABcAAAAAABBKIAAAAAAAAAgAAAAAAAqpmPcAAAAA
+				AAVdgYAAAAUAAAATAAAAAAAQUiAAAAAAAAAIAAAAAAAK
+				rvZ4AAAAAAAEq4qAAAAFAAAAEwAAAAAAEFogAAAAAAAA
+				CAAAAAAACrOiAgAAAAAAA6W5gAAABQAAADMAAAAAABBi
+				IAAAAAAAAAgAAAAAAAV4pn8AAAAAAASyt4AAAAUAAACB
+				AAAAAAAQaiAAAAAAAAAIAAAAAAAFJoxDAAAAAAAD0ZeA
+				AAAFAAAAgQAAAAAAEHIgAAAAAAAACAAAAAAABaWNwQAA
+				AAAAA9afgAAABQAAAIEAAAAAABB6IAAAAAAAAAgAAAAA
+				AASCwcYAAAAAAAOwSYAAAAUAAACDAAAAAAAQgiAAAAAA
+				AAAIAAAAAAAHgJUkAAAAAAADuFeAAAAFAAAADwAAAAAA
+				EIogAAAAAAAAAMAAAAAAAFgULQAAAAAAAEImgAAABQAA
+				AAMAAAAAABCK4AAAAAAAAAAYAAAAAAF/nGsAAAAAAAAB
+				kwAAAAIAAAAAAAAAAAAQivgAAAAAAAMx8AAAAAAAAAAA
+				AAAAAAAAAAD/////AAAAAAAAAAAAE7zoAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAA
+				</data>
+				<key>ID</key>
+				<string>3</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>（Apple_Free：5）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAABO9EAAAAAAAAAAHAAAAAAAAAAAA
+				AAgIAAAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAACAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAHAAAA
+				AAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAcAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+				</data>
+				<key>ID</key>
+				<string>4</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>GPT Partition Data（Backup GPT Table：6）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAABO9FwAAAAAAAAAgAAAAAAAAAAAA
+				AAgIAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAg9VQx7wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAACgAAABQAAAAUAAAAAAAAAAAAAAAAAAAAgAAAA
+				AAAAAGkAAAAAAAAAc/////8AAAAAAAAAAAAAACAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+				</data>
+				<key>ID</key>
+				<string>5</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>CFName</key>
+				<string>GPT Header（Backup GPT Header：7）</string>
+				<key>Data</key>
+				<data>
+				bWlzaAAAAAEAAAAAABO9NwAAAAAAAAABAAAAAAAAAAAA
+				AAgIAAAABwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAIAAAAgh5wnQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAACgAAABQAAAAUAAAAAAAAAAAAAAAAAAAABAAAA
+				AAAAANwAAAAAAAAAS/////8AAAAAAAAAAAAAAAEAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAA=
+				</data>
+				<key>ID</key>
+				<string>6</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+		</array>
+		<key>plst</key>
+		<array>
+			<dict>
+				<key>Attributes</key>
+				<string>0x0050</string>
+				<key>Data</key>
+				<data>
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAQAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+				AAAAAAAAAAAA
+				</data>
+				<key>ID</key>
+				<string>0</string>
+				<key>Name</key>
+				<string></string>
+			</dict>
+		</array>
+	</dict>
+</dict>
+</plist>
+koly                             ��                                                                                                                                                                                    ��      �                                                                                                                               ���                                                                                                                                    �8            
