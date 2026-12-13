@@ -4,11 +4,18 @@
 
 [下载 DMG 安装包](https://github.com/laolee9/ETF/releases/latest)
 
-2.0 新增 A 股热度策略、下一交易日计划和风险分析，更新 ETF 总览与详情页。升级保留已有数据库、标的清单和配置。首次使用请先刷新行情。
+## ETF 量化看板 2.0.2
+
+- 新增「一键升级」。点击「检查更新」，发现新版本后选择「一键升级」，应用会下载完整安装包、校验、备份、替换并重启。点击下载进度可取消。
+- Tushare 可选增强模块至少需要 2000 积分，部分接口还需额外权限。未配置 Tushare 时仍可使用基础行情。
+
+**从 1.1.1 或 2.0.0 升级**请先退出旧版，下载 `ETFQuantDashboard-2.0.2-AppleSilicon.dmg`，将应用拖入「应用程序」替换。已有数据库、清单和配置会保留。安装本版后，后续更新即可在应用内完成。
+
+自动升级需要可写的安装目录，且应用与用户数据目录位于同一卷。备份保存在 `~/Library/Application Support/ETFQuantDashboard/Updates/`。如无法自动更新，可手动安装。
 
 ## 安装与使用
 
-1. 下载 Release 中的 `ETFQuantDashboard-2.0.0-AppleSilicon.dmg`。
+1. 下载 Release 中的 `ETFQuantDashboard-2.0.2-AppleSilicon.dmg`。
 2. 双击打开，将「ETF量化看板」拖到「Applications」。
 3. 从「应用程序」打开。首次启动会恢复内置行情数据库，稍候即可使用。
 
@@ -57,7 +64,7 @@ Release 附有 `.sha256` 校验文件，用于检查下载完整性。将 DMG �
 
 ```bash
 cd "$HOME/Downloads"
-shasum -a 256 -c ETFQuantDashboard-2.0.0-AppleSilicon.dmg.sha256
+shasum -a 256 -c ETFQuantDashboard-2.0.2-AppleSilicon.dmg.sha256
 ```
 
-确认输出为 `ETFQuantDashboard-2.0.0-AppleSilicon.dmg: OK`。校验值一致表示文件与发布包相符，不等于通过 Apple 公证。此仓库提供 macOS 安装包及使用说明。
+确认输出为 `ETFQuantDashboard-2.0.2-AppleSilicon.dmg: OK`。校验值一致表示文件与发布包相符，不等于通过 Apple 公证。此仓库提供 macOS 安装包及使用说明。
