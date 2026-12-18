@@ -1,0 +1,69 @@
+name: Publish ETF 2.0.4
+on:
+  push:
+    branches: [main]
+    paths: ['.release204/**', '.github/workflows/publish204.yml']
+permissions:
+  contents: write
+concurrency: etf-release
+jobs:
+  publish:
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      PATCH: ETFQuantDashboard-2.0.3-to-2.0.4-AppleSilicon.delta.zip
+      DMG: ETFQuantDashboard-2.0.4-AppleSilicon.dmg
+      BASE: ETFQuantDashboard-2.0.3-AppleSilicon.dmg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve published base and check hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release download v2.0.3 -p "$BASE"
+          mv ".release204/$PATCH" .
+          echo "9138e2a68ce5bbd695e0aec95aa5fa54039d6c42fb0c9cd120ec65abf755a560  $BASE" | shasum -a 256 -c -
+          echo "394e9d14c0b21c98fe6311c84df002925b3a0063f4231c302ee2cabad405dc96  $PATCH" | shasum -a 256 -c -
+      - name: Restore signed app and verify disk image
+        run: |
+          set -euo pipefail
+          mkdir stage
+          app=stage/ETF量化看板.app
+          hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$PWD/base" "$BASE"
+          ditto base/ETF量化看板.app "$app"
+          hdiutil detach "$PWD/base"
+          codesign --verify --deep --strict "$app"
+          res="$app/Contents/Resources"
+          "$res/runtime/bin/python3.12" -I -B -S "$res/delta.py" "$PATCH" "$app" 2.0.3 2.0.4
+          codesign --verify --deep --strict "$app"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = 2.0.4
+          ln -s /Applications stage/Applications
+          cp .release204/安装说明.txt stage/
+          hdiutil create -volname ETF量化看板 -srcfolder stage -format UDZO -imagekey zlib-level=9 "$DMG"
+          hdiutil verify "$DMG"
+          hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$PWD/check" "$DMG"
+          codesign --verify --deep --strict check/ETF量化看板.app
+          diff -qr "$app" check/ETF量化看板.app
+          hdiutil detach "$PWD/check"
+          shasum -a 256 "$DMG" > "$DMG.sha256"
+      - name: Publish only verified attachments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v2.0.4 >/dev/null 2>&1; then
+            test "$(gh release view v2.0.4 --json isDraft --jq .isDraft)" = true
+          else
+            gh release create v2.0.4 --target 22a2e5ff087c564ef854cdcac5617c1eac9ca280 --title 'ETF量化看板 2.0.4' --notes-file release-notes.md --draft
+          fi
+          gh release upload v2.0.4 "$PATCH" "$DMG" "$DMG.sha256" --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name=="v2.0.4" and .draft) | .assets[] | [.digest,.name] | @tsv' > assets
+          cat assets
+          for f in "$PATCH" "$DMG" "$DMG.sha256"; do
+            hash=$(shasum -a 256 "$f" | cut -d' ' -f1)
+            grep -Fx "$(printf 'sha256:%s\t%s' "$hash" "$f")" assets
+          done
+          gh release edit v2.0.4 --draft=false --latest
